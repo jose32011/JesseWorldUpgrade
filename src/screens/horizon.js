@@ -27,7 +27,7 @@ export default function horizonScreen(ctx) {
     : 'Horizon islands';
 
   // The version keeps a browser from reusing an older copy of the game files.
-  const params = new URLSearchParams({name, v: '14'});
+  const params = new URLSearchParams({name, v: '15'});
   if (soloMode) params.set('mode', soloMode);
   if (play) params.set('play', play);
   // Solo play keeps the game offline. Multiplayer uses the open rooms on /horizon.

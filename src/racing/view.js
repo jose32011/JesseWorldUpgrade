@@ -1,9 +1,20 @@
-// Draws the Race Island track and cars in the page. The server sends the car
-// state; this view only places each car on the loop and follows the player.
-// On phones it uses lighter graphics and loads only the player's car model.
+// Draws the Race Island track and cars with the same scene as JesseWorld:
+// photo asphalt road, island terrain, forest, sky, bridges, finish gantry,
+// weapon pickups and the detailed race car models.
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {CAR_MODEL_FILES, RACE_CARS, TRACK_LENGTH, raceCarType, raceTrack, trackPoint} from './tracks.js';
+import {createRaceTerrain} from './terrain.js';
+import {createRaceDock} from './dock.js';
+import {createRaceBridges} from './bridges.js';
+import {createRaceRoad} from './road.js';
+import {createRaceSky} from './sky.js';
+import {createRaceWeaponVisuals} from './weapon-visuals.js';
+import {createRaceCarModel, createCarReflectionEnvironment} from './car-models.js';
+import {buildRaceCarLibrary} from './car-assets.js';
+import {createTerrainMaps} from './terrain-material.js';
+import {RACE_CARS, TRACK_LENGTH, raceCarType, raceTrack, trackPoint} from './tracks.js';
+import {rampHeight} from './physics.js';
+
+const SUN_OFFSET = new THREE.Vector3(150, 190, -95);
 
 function isPhone() {
   if (typeof window === 'undefined') return false;
@@ -11,64 +22,53 @@ function isPhone() {
   return coarse || Math.min(window.innerWidth || 1024, window.innerHeight || 768) < 760;
 }
 
-function disposeObject(object) {
-  object.traverse(node => {
-    node.geometry?.dispose();
-    if (node.material) {
-      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-        for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
-        material.dispose();
-      }
-    }
-  });
-}
-
-function fallbackCar(type) {
-  const group = new THREE.Group();
-  const color = type.color;
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(1.9, 0.75, 4.2),
-    new THREE.MeshStandardMaterial({color, roughness: 0.45, metalness: 0.2}),
-  );
-  body.position.y = 0.65;
-  const cabin = new THREE.Mesh(
-    new THREE.BoxGeometry(1.55, 0.55, 1.9),
-    new THREE.MeshStandardMaterial({color: 0x1c2733, roughness: 0.25, metalness: 0.4}),
-  );
-  cabin.position.set(0, 1.2, -0.15);
-  const wheelGeometry = new THREE.CylinderGeometry(0.42, 0.42, 0.32, isPhone() ? 8 : 14);
-  const wheelMaterial = new THREE.MeshStandardMaterial({color: 0x111318, roughness: 0.85});
-  for (const [x, z] of [[-1, 1.35], [1, 1.35], [-1, -1.35], [1, -1.35]]) {
-    const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(x, 0.42, z);
-    group.add(wheel);
+let terrainMapsCache = null;
+function getTerrainMaps() {
+  if (!terrainMapsCache) {
+    terrainMapsCache = createTerrainMaps();
+    // Shared across every track build; never dispose these textures.
+    for (const value of Object.values(terrainMapsCache)) value.userData.persistent = true;
   }
-  group.add(body, cabin);
-  return group;
+  return terrainMapsCache;
 }
 
-function fitModel(scene, targetLength = 4.7) {
-  const root = scene.clone(true);
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  const size = box.getSize(new THREE.Vector3());
-  const longest = Math.max(size.x, size.y, size.z) || 1;
-  root.scale.setScalar(targetLength / longest);
-  root.updateMatrixWorld(true);
-  const scaled = new THREE.Box3().setFromObject(root);
-  const center = scaled.getCenter(new THREE.Vector3());
-  root.position.x -= center.x;
-  root.position.z -= center.z;
-  root.position.y -= scaled.min.y;
-  return root;
+const carLibraryPromises = new Map();
+function getCarLibrary(maxTexture) {
+  if (!carLibraryPromises.has(maxTexture)) {
+    carLibraryPromises.set(maxTexture, buildRaceCarLibrary(undefined, maxTexture).catch(() => {
+      carLibraryPromises.delete(maxTexture);
+      return new Map();
+    }));
+  }
+  return carLibraryPromises.get(maxTexture);
+}
+
+let contactTexture = null;
+function contactShadowTexture() {
+  if (contactTexture) return contactTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(32, 32, 6, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(0,0,0,.5)');
+  gradient.addColorStop(0.5, 'rgba(0,0,0,.26)');
+  gradient.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(32, 32, 31, 0, Math.PI * 2);
+  ctx.fill();
+  contactTexture = new THREE.CanvasTexture(canvas);
+  contactTexture.colorSpace = THREE.SRGBColorSpace;
+  contactTexture.userData.persistent = true;
+  return contactTexture;
 }
 
 export function createRaceView(host, {onContextLost = () => {}} = {}) {
   const mobile = isPhone();
-  const roadSegments = mobile ? 140 : 300;
-  const postCount = mobile ? 28 : 56;
-  const maxPixels = mobile ? 850000 : 2400000;
+  // Phones draw fewer road segments, a smaller terrain grid and a thinner forest.
+  const budget = mobile
+    ? {segments: 260, bridgeSegments: 200, terrainStep: 8, forestStep: 32, bushes: false, maxTexture: 512, far: 1250, fogNear: 230, fogFar: 900, pixels: 520000, cap: 1.15}
+    : {segments: 720, bridgeSegments: 720, terrainStep: 4, forestStep: 18, bushes: true, maxTexture: 0, far: 1800, fogNear: 300, fogFar: 1200, pixels: 2600000, cap: 1.75};
 
   let renderer;
   try {
@@ -81,247 +81,79 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
     host.innerHTML = '<p class="race-fallback">This browser cannot draw the 3D race. Use a newer browser to play.</p>';
     return null;
   }
-  renderer.shadowMap.enabled = false;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = !mobile;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const container = document.createElement('div');
   container.className = 'race-canvas';
   container.append(renderer.domElement);
   host.append(container);
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.1, 4000);
-  scene.add(new THREE.HemisphereLight(0xe9f6ff, 0x4a5a3a, 1.25));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
-  sun.position.set(180, 260, -120);
-  scene.add(sun);
-
-  const trackGroup = new THREE.Group();
-  scene.add(trackGroup);
-  let currentTrack = null;
-  let ground = null;
-
-  const carSlots = Array.from({length: 8}, () => {
-    const group = new THREE.Group();
-    group.visible = false;
-    scene.add(group);
-    return {group, key: null, model: null, typeId: null};
-  });
-  const templates = new Map();
-  const fallbackTemplates = new Map();
-  const loadingModels = new Set();
-  const loader = new GLTFLoader();
-
-  function fallbackFor(typeId) {
-    if (!fallbackTemplates.has(typeId)) fallbackTemplates.set(typeId, fallbackCar(raceCarType(typeId)));
-    return fallbackTemplates.get(typeId).clone(true);
-  }
-
-  function ensureModels(ids) {
-    for (const id of ids) {
-      const file = CAR_MODEL_FILES[id];
-      if (!file || templates.has(id) || loadingModels.has(id)) continue;
-      loadingModels.add(id);
-      loader.loadAsync(file).then(gltf => {
-        if (disposed) {
-          disposeObject(gltf.scene);
-          return;
-        }
-        templates.set(id, gltf.scene);
-        // Swap any car of this type that is already on the track.
-        for (const slot of carSlots) {
-          if (slot.typeId === id) applySlot(slot, id);
-        }
-      }).catch(() => {}).finally(() => loadingModels.delete(id));
-    }
-  }
-
-  function applySlot(slot, typeId) {
-    const hasModel = templates.has(typeId);
-    const key = hasModel ? `model:${typeId}` : `fallback:${typeId}`;
-    slot.typeId = typeId;
-    if (slot.key === key) return;
-    slot.key = key;
-    slot.group.clear();
-    const model = hasModel ? fitModel(templates.get(typeId)) : fallbackFor(typeId);
-    model.userData.carId = typeId;
-    slot.model = model;
-    slot.group.add(model);
-  }
-
-  function buildTrack(track) {
-    trackGroup.traverse(disposeObject);
-    trackGroup.clear();
-    if (ground) {
-      scene.remove(ground);
-      ground.geometry.dispose();
-      ground.material.dispose();
-      ground = null;
-    }
-    currentTrack = track;
-    scene.background = new THREE.Color(track.sky);
-    scene.fog = new THREE.Fog(track.sky, 320, 1250);
-
-    const positions = [];
-    const uvs = [];
-    const indices = [];
-    for (let i = 0; i <= roadSegments; i++) {
-      const d = i / roadSegments * TRACK_LENGTH;
-      const left = trackPoint(d, -15, track);
-      const right = trackPoint(d, 15, track);
-      positions.push(left.x, left.y + 0.06, left.z, right.x, right.y + 0.06, right.z);
-      const v = i / roadSegments * 60;
-      uvs.push(0, v, 1, v);
-      if (i < roadSegments) {
-        const a = i * 2;
-        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-      }
-    }
-    const roadGeometry = new THREE.BufferGeometry();
-    roadGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    roadGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    roadGeometry.setIndex(indices);
-    roadGeometry.computeVertexNormals();
-    const road = new THREE.Mesh(
-      roadGeometry,
-      new THREE.MeshStandardMaterial({color: track.road, roughness: 0.9, side: THREE.DoubleSide}),
-    );
-    trackGroup.add(road);
-
-    // Painted edge lines keep the three lanes readable at speed.
-    for (const offset of [-14, 14]) {
-      const linePositions = [];
-      const lineIndices = [];
-      for (let i = 0; i <= roadSegments; i++) {
-        const d = i / roadSegments * TRACK_LENGTH;
-        const a = trackPoint(d, offset - 0.35, track);
-        const b = trackPoint(d, offset + 0.35, track);
-        linePositions.push(a.x, a.y + 0.1, a.z, b.x, b.y + 0.1, b.z);
-        if (i < roadSegments) {
-          const k = i * 2;
-          lineIndices.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
-        }
-      }
-      const lineGeometry = new THREE.BufferGeometry();
-      lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
-      lineGeometry.setIndex(lineIndices);
-      lineGeometry.computeVertexNormals();
-      const line = new THREE.Mesh(lineGeometry, new THREE.MeshBasicMaterial({color: 0xe8e4d2, side: THREE.DoubleSide}));
-      trackGroup.add(line);
-    }
-
-    ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(8000, 8000),
-      new THREE.MeshStandardMaterial({color: track.ground, roughness: 1}),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = 68;
-    scene.add(ground);
-
-    // Simple marker posts around the loop give the speed a clear reference.
-    const postGeometry = new THREE.ConeGeometry(2.4, 8, 5);
-    const postMaterial = new THREE.MeshStandardMaterial({color: track.theme === 'space' ? 0x4d5fbf : 0x2f7a45, roughness: 0.85});
-    const posts = new THREE.InstancedMesh(postGeometry, postMaterial, postCount);
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < postCount; i++) {
-      const d = i / postCount * TRACK_LENGTH;
-      const side = i % 2 ? 25 : -25;
-      const p = trackPoint(d, side, track);
-      dummy.position.set(p.x, p.y + 4, p.z);
-      dummy.rotation.set(0, p.yaw, 0);
-      dummy.updateMatrix();
-      posts.setMatrixAt(i, dummy.matrix);
-    }
-    posts.instanceMatrix.needsUpdate = true;
-    trackGroup.add(posts);
-
-    // Start and finish line across the road.
-    const lineGeometry = new THREE.PlaneGeometry(30, 2.4);
-    const whiteMaterial = new THREE.MeshBasicMaterial({color: 0xffffff, side: THREE.DoubleSide});
-    const blackMaterial = new THREE.MeshBasicMaterial({color: 0x111111, side: THREE.DoubleSide});
-    for (let tile = 0; tile < 10; tile++) {
-      const tileMesh = new THREE.Mesh(lineGeometry, tile % 2 ? whiteMaterial : blackMaterial);
-      tileMesh.scale.x = 0.2;
-      const p = trackPoint(0, -13.5 + tile * 3, track);
-      tileMesh.position.set(p.x, p.y + 0.12, p.z);
-      tileMesh.rotation.x = -Math.PI / 2;
-      tileMesh.rotation.z = -p.yaw;
-      trackGroup.add(tileMesh);
-    }
-  }
-
-  function setCars(cars, seat = 0) {
-    const playerCar = cars?.[seat]?.car || cars?.[0]?.car;
-    if (mobile) {
-      // On phones load only the car the player drives. Other cars use the
-      // light box model so the phone keeps more memory free.
-      if (playerCar) ensureModels([playerCar]);
-    } else {
-      ensureModels(RACE_CARS.map(car => car.id));
-    }
-    carSlots.forEach((slot, i) => {
-      const car = cars?.[i];
-      if (!car) {
-        slot.group.visible = false;
-        slot.typeId = null;
-        return;
-      }
-      applySlot(slot, raceCarType(car.car).id);
-      slot.group.visible = true;
-    });
-  }
-
-  const tempTarget = new THREE.Vector3();
-  function placeCars(cars, dt, first) {
-    const track = currentTrack || raceTrack();
-    for (let i = 0; i < carSlots.length; i++) {
-      const slot = carSlots[i];
-      const car = cars?.[i];
-      if (!car) {
-        slot.group.visible = false;
-        continue;
-      }
-      const p = trackPoint(car.distance || 0, car.offset || 0, track);
-      const height = Math.max(0, car.height || 0);
-      const crown = Math.max(0, 0.09 * (1 - ((car.offset || 0) / 15) ** 2));
-      tempTarget.set(p.x, p.y + height + (height > 0.05 ? 0 : crown), p.z);
-      slot.group.position.lerp(tempTarget, first ? 1 : 1 - Math.exp(-dt * 22));
-      slot.group.rotation.set(0, p.yaw - (car.side || 0) * 0.025 + (car.spinTime > 0 ? car.spinTime * Math.PI * 10 : 0), car.roll || 0);
-      slot.group.visible = !(car.falling > 0) && !(car.protection > 0 && Math.floor(performance.now() / 100) % 2);
-    }
-  }
-
-  // Graphics quality can drop on slow frames so the race stays smooth.
-  let quality = 1;
-  let slowFrames = 0;
   let disposed = false;
   let contextLost = false;
+  let scene = null;
+  let camera = null;
+  let currentTrack = null;
+  let trackPointFn = (distance, offset = 0) => trackPoint(distance, offset, raceTrack());
+  let raceSky = null;
+  let sunLight = null;
+  let weaponVisuals = null;
+  let library = new Map();
+  let carSlots = [];
+  // Stable wrapper objects for the weapon visual effects, which remember state
+  // per car object and read the car's root group.
+  const slotViews = Array.from({length: 8}, (_, i) => ({
+    root: null, seed: i, weapon: null, ammo: 0, offset: 0, distance: 0, height: 0,
+    projectiles: [], falling: 1, boosting: false, damage: 0, shotFlash: 0,
+  }));
+  let lastCars = [];
+  let currentSeat = 0;
+  let buildId = 0;
+  let time = 0;
   let placed = false;
+  let tunnelView = 0;
+  let quality = 1;
+  let slowFrames = 0;
+  const markerGeometry = new THREE.ConeGeometry(0.6, 1.3, 4);
+  const markerMaterial = new THREE.MeshStandardMaterial({color: 0x33f5ec, roughness: 0.75});
+  const tempTarget = new THREE.Vector3();
+  const cameraPosition = new THREE.Vector3();
+  const lookAt = new THREE.Vector3();
+
+  function tunnelNear(distance) {
+    if (!currentTrack?.tunnels) return false;
+    const along = ((distance % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
+    return along >= TRACK_LENGTH * 0.3 - 70 && along <= TRACK_LENGTH * 0.48 + 10;
+  }
 
   function pixelRatio() {
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
-    const cap = mobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-    const budget = Math.sqrt(maxPixels / (width * height));
-    return Math.max(0.6, Math.min(cap * quality, budget * quality));
+    const fit = Math.sqrt(budget.pixels / (width * height));
+    const cap = Math.min(window.devicePixelRatio || 1, budget.cap);
+    return Math.max(mobile ? 0.7 : 0.85, Math.min(cap, Math.max(1, fit)) * quality);
   }
 
   function resize() {
+    if (disposed || !renderer) return;
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
     renderer.setPixelRatio(pixelRatio());
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    if (camera) {
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
   }
 
   function adaptQuality(dt) {
     if (!isFinite(dt) || dt <= 0) return;
     if (dt > 0.04) {
       slowFrames += 1;
-      if (slowFrames > (mobile ? 30 : 50) && quality > 0.6) {
-        quality = Math.max(0.6, quality - 0.15);
+      if (slowFrames > (mobile ? 24 : 45) && quality > 0.55) {
+        quality = Math.max(0.55, quality - 0.12);
         slowFrames = 0;
         resize();
       }
@@ -330,9 +162,246 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
     }
   }
 
+  function disposeScene() {
+    if (!scene) return;
+    scene.traverse(object => {
+      object.geometry?.dispose();
+      if (object.material) {
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+          for (const value of Object.values(material)) {
+            if (value?.isTexture && !value.userData?.persistent) value.dispose();
+          }
+          material.dispose();
+        }
+      }
+    });
+    scene.environment?.dispose?.();
+    scene = null;
+    carSlots = [];
+    weaponVisuals = null;
+    raceSky = null;
+    sunLight = null;
+  }
+
+  function buildScene(track) {
+    buildId += 1;
+    disposeScene();
+    currentTrack = track;
+    trackPointFn = (distance, offset = 0) => trackPoint(distance, offset, track);
+    const terrainMaps = getTerrainMaps();
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(track.sky);
+    scene.fog = new THREE.Fog(track.sky, budget.fogNear, budget.fogFar);
+    camera = new THREE.PerspectiveCamera(host.clientWidth < host.clientHeight ? 78 : 65, Math.max(0.1, host.clientWidth / Math.max(1, host.clientHeight)), 0.1, budget.far);
+    scene.environment = createCarReflectionEnvironment();
+    raceSky = createRaceSky(scene, track.theme, SUN_OFFSET.clone().normalize());
+    scene.add(new THREE.HemisphereLight(0xe1f5ff, 0x485c32, 1.15));
+    sunLight = new THREE.DirectionalLight(0xffeccd, 2);
+    sunLight.castShadow = !mobile;
+    if (!mobile) {
+      sunLight.shadow.mapSize.set(1024, 1024);
+      const span = 80;
+      const shadowCamera = sunLight.shadow.camera;
+      shadowCamera.left = -span;
+      shadowCamera.right = span;
+      shadowCamera.top = span;
+      shadowCamera.bottom = -span;
+      shadowCamera.near = 20;
+      shadowCamera.far = 620;
+      shadowCamera.updateProjectionMatrix();
+      sunLight.shadow.bias = -0.0006;
+      sunLight.shadow.normalBias = 0.05;
+    }
+    scene.add(sunLight, sunLight.target);
+
+    const materials = new Map();
+    function mat(color) {
+      if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({color, roughness: 0.75}));
+      return materials.get(color);
+    }
+    function box(x, y, z, w, h, d, color) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+      mesh.position.set(x, y, z);
+      mesh.castShadow = !mobile;
+      mesh.receiveShadow = !mobile;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    const terrain = createRaceTerrain(scene, terrainMaps, {
+      trackPoint: trackPointFn,
+      length: TRACK_LENGTH,
+      theme: track.theme,
+      smooth: true,
+      terrainStep: budget.terrainStep,
+      forestStep: budget.forestStep,
+      bushes: budget.bushes,
+      maxTexture: budget.maxTexture,
+    });
+    createRaceDock(scene, terrain.userData.height);
+    createRaceBridges(scene, {
+      trackPoint: trackPointFn,
+      length: TRACK_LENGTH,
+      height: terrain.userData.height,
+      maps: terrainMaps,
+      theme: track.theme,
+      segments: budget.bridgeSegments,
+    });
+    if (track.tunnels) {
+      for (let d = TRACK_LENGTH * 0.3; d < TRACK_LENGTH * 0.48; d += 6) {
+        const p = trackPointFn(d);
+        const roof = box(p.x, p.y + 10, p.z, 34, 2, 6.5, 0x596778);
+        roof.rotation.y = p.yaw;
+        for (const o of [-17, 17]) {
+          const side = trackPointFn(d, o);
+          const wall = box(side.x, side.y + 5, side.z, 2, 12, 6.5, 0x596778);
+          wall.rotation.y = side.yaw;
+        }
+        if (Math.round(d / 6) % 4 === 0) {
+          const light = box(p.x, p.y + 8.8, p.z, 26, 0.15, 0.5, 0x99ffee);
+          light.rotation.y = p.yaw;
+        }
+      }
+    }
+
+    const sea = new THREE.Mesh(
+      new THREE.PlaneGeometry(6000, 6000),
+      mat(track.theme === 'space' ? 0x06091e : 0x268eaf),
+    );
+    sea.position.set(0, 72, 0);
+    sea.rotation.x = -Math.PI / 2;
+    scene.add(sea);
+
+    createRaceRoad(scene, {
+      trackPoint: trackPointFn,
+      length: TRACK_LENGTH,
+      color: track.road,
+      theme: track.theme,
+      rampHeight,
+      segments: budget.segments,
+    });
+
+    const arrowGeometry = new THREE.BufferGeometry();
+    arrowGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
+      0, 0, 3, -1.8, 0, 0.5, 1.8, 0, 0.5,
+      -0.65, 0, 0.5, -0.65, 0, -2, 0.65, 0, -2,
+      -0.65, 0, 0.5, 0.65, 0, -2, 0.65, 0, 0.5,
+    ], 3));
+    const arrowMaterial = new THREE.MeshBasicMaterial({color: 0xfff0c2, side: THREE.DoubleSide, transparent: true, opacity: 0.6, depthWrite: false});
+    for (let d = 40; d < TRACK_LENGTH; d += 65) {
+      const p = trackPointFn(d);
+      const arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
+      arrow.scale.setScalar(0.8);
+      arrow.position.set(p.x, p.y + 0.12, p.z);
+      arrow.rotation.y = p.yaw;
+      scene.add(arrow);
+    }
+    for (const start of [180, 640, 1080]) {
+      for (let d = start; d < start + 24; d += 1) {
+        const p = trackPointFn(d);
+        const ramp = box(p.x, p.y + rampHeight(d) / 2 + 0.03, p.z, 1.2, Math.max(0.1, rampHeight(d)), 29, 0xe9a335);
+        ramp.rotation.y = p.yaw - Math.PI / 2;
+      }
+    }
+    // Finish gantry and checkerboard across all three lanes.
+    const finish = trackPointFn(0);
+    for (const offset of [-16.5, 16.5]) {
+      const post = trackPointFn(0, offset);
+      box(post.x, post.y + 9, post.z, 1, 18, 1, 0xe9e6d9);
+    }
+    const gantry = box(finish.x, finish.y + 18, finish.z, 34, 3, 1, 0x162b35);
+    gantry.rotation.y = finish.yaw;
+    for (let offset = -15; offset < 15; offset += 2) {
+      for (let along = 0; along < 4; along += 2) {
+        const p = trackPointFn(along, offset + 1);
+        const tile = box(p.x, p.y + 0.08, p.z, 2, 0.08, 2, (Math.round((offset + 15) / 2) + Math.round(along / 2)) % 2 ? 0xffffff : 0x111111);
+        tile.rotation.y = finish.yaw;
+      }
+    }
+    // Pit deck beside the starting grid, like JesseWorld.
+    const pit = trackPointFn(-12, -25);
+    box(pit.x, pit.y - 1.5, pit.z, 10, 4, 10, 0x999e9b);
+
+    // Soft blob shadows under every car.
+    const blobGeometry = new THREE.PlaneGeometry(3.1, 5.6).rotateX(-Math.PI / 2);
+    const blobMaterial = new THREE.MeshBasicMaterial({map: contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55});
+    carSlots = Array.from({length: 8}, (_, index) => {
+      const root = new THREE.Group();
+      root.visible = false;
+      scene.add(root);
+      const blob = new THREE.Mesh(blobGeometry, blobMaterial);
+      blob.name = 'Car contact shadow';
+      blob.renderOrder = 2;
+      blob.frustumCulled = false;
+      blob.visible = false;
+      scene.add(blob);
+      slotViews[index].root = root;
+      return {root, blob, visualKey: null, typeId: null};
+    });
+    library = new Map();
+    for (const type of RACE_CARS) library.set(type.id, createRaceCarModel(type));
+    weaponVisuals = createRaceWeaponVisuals(scene, trackPointFn, TRACK_LENGTH);
+
+    lastCars = [];
+    applyCars(lastCars, currentSeat);
+    placed = false;
+    tunnelView = 0;
+    resize();
+
+    const thisBuild = buildId;
+    getCarLibrary(budget.maxTexture).then(templates => {
+      if (disposed || thisBuild !== buildId || !scene) return;
+      if (!templates.size) return;
+      for (const [id, model] of templates) library.set(id, model);
+      for (const slot of carSlots) slot.visualKey = null;
+      applyCars(lastCars, currentSeat);
+    }).catch(() => {});
+  }
+
+  function applySlot(slot, typeId, isPlayer) {
+    const key = `${typeId}:${isPlayer ? 1 : 0}`;
+    if (slot.visualKey === key) return;
+    slot.visualKey = key;
+    slot.typeId = typeId;
+    slot.root.clear();
+    const template = library.get(typeId) || library.get(RACE_CARS[0].id);
+    if (template) {
+      const model = template.clone(true);
+      model.traverse(part => {
+        if (part.isMesh) part.castShadow = !mobile;
+      });
+      slot.root.add(model);
+    }
+    if (isPlayer) {
+      const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+      marker.rotation.z = Math.PI;
+      marker.position.y = 4;
+      slot.root.add(marker);
+    }
+  }
+
+  function applyCars(cars, seat) {
+    if (!scene || !carSlots.length) return;
+    const safeCars = Array.isArray(cars) ? cars : [];
+    lastCars = safeCars;
+    currentSeat = Number.isInteger(seat) ? seat : 0;
+    for (let i = 0; i < carSlots.length; i++) {
+      const slot = carSlots[i];
+      const car = safeCars[i];
+      if (!car) {
+        slot.root.visible = false;
+        slot.blob.visible = false;
+        continue;
+      }
+      applySlot(slot, raceCarType(car.car).id, i === currentSeat);
+    }
+  }
+
   const canvas = renderer.domElement;
   const lostHandler = event => {
     event.preventDefault();
+    console.warn('Race view graphics context lost');
     contextLost = true;
     onContextLost();
   };
@@ -348,48 +417,106 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
   window.addEventListener('resize', resize);
   resize();
 
-  const cameraPosition = new THREE.Vector3();
-  const lookAt = new THREE.Vector3();
-
-  return {
+  const api = {
     setTrack(id) {
+      if (disposed) return;
       const track = raceTrack(id);
       if (currentTrack && currentTrack.id === track.id) return;
-      buildTrack(track);
-      placed = false;
+      buildScene(track);
     },
     setCars(cars, seat = 0) {
-      setCars(cars, seat);
+      applyCars(cars, seat);
     },
     isLost() {
       return contextLost;
     },
     update(dt, cars, seat, showRace) {
-      if (disposed || contextLost) return;
-      const track = currentTrack || raceTrack();
+      if (disposed || contextLost || !scene || !camera) return;
       try {
         if (!showRace || !cars?.length) {
           renderer.render(scene, camera);
           return;
         }
         adaptQuality(dt);
-        placeCars(cars, dt, !placed);
         const safeDt = Math.min(Math.max(dt, 0), 0.1);
+        time += safeDt;
+        applyCars(cars, seat);
         const player = cars[seat] || cars[0];
-        const p = trackPoint(player.distance || 0, player.offset || 0, track);
-        const behind = trackPoint((player.distance || 0) - 24, (player.offset || 0) * 0.5, track);
-        const ahead = trackPoint((player.distance || 0) + 18, (player.offset || 0) * 0.6, track);
-        cameraPosition.set(behind.x, behind.y + 12 + Math.max(0, player.height || 0) * 0.4, behind.z);
-        lookAt.set(ahead.x, p.y + 3 + Math.max(0, player.height || 0) * 0.4, ahead.z);
+        for (let i = 0; i < carSlots.length; i++) {
+          const slot = carSlots[i];
+          const car = cars[i];
+          const viewCar = slotViews[i];
+          if (!car) {
+            slot.root.visible = false;
+            slot.blob.visible = false;
+            viewCar.weapon = null;
+            viewCar.ammo = 0;
+            viewCar.projectiles = [];
+            viewCar.falling = 1;
+            viewCar.boosting = false;
+            continue;
+          }
+          Object.assign(viewCar, car, {
+            root: slot.root,
+            seed: car.seed ?? i,
+            offset: car.offset || 0,
+            distance: car.distance || 0,
+            height: Math.max(0, car.height || 0),
+            projectiles: car.projectiles || [],
+            boosting: Boolean(car.boosting),
+            falling: car.falling || 0,
+          });
+          const p = trackPointFn(car.distance || 0, car.offset || 0);
+          const height = Math.max(0, car.height || 0);
+          const crown = Math.max(0, 0.09 * (1 - ((car.offset || 0) / 15) ** 2));
+          tempTarget.set(p.x, p.y + height + (height > 0.05 ? 0 : crown), p.z);
+          if (slot.root.position.lengthSq() > 0) {
+            slot.root.position.lerp(tempTarget, 1 - Math.exp(-safeDt * 22));
+          } else {
+            slot.root.position.copy(tempTarget);
+          }
+          slot.root.rotation.set(0, p.yaw - (car.side || 0) * 0.025 + (car.spinTime > 0 ? car.spinTime * Math.PI * 10 : 0), car.roll || 0);
+          slot.root.traverse(part => {
+            if (part.name === 'rolling-wheel') part.rotation.x += (car.speed || 0) * safeDt / 0.43;
+            if (part.name.startsWith('steer-front-')) part.rotation.y = -(car.side || 0) * 0.018;
+          });
+          slot.root.visible = !car.protection || Math.floor(time * 10) % 2 === 0;
+          slot.blob.visible = !(car.falling > 0);
+          slot.blob.position.set(p.x, p.y + crown + 0.05, p.z);
+          slot.blob.rotation.y = p.yaw;
+        }
+
+        const p = trackPointFn(player.distance || 0, player.offset || 0);
+        const wantTunnel = tunnelNear(player.distance || 0) || tunnelNear((player.distance || 0) - 22) ? 1 : 0;
+        tunnelView += (wantTunnel - tunnelView) * (1 - Math.exp(-safeDt * 4));
+        const ahead = trackPointFn((player.distance || 0) + 15, player.offset || 0);
+        const behind = trackPointFn((player.distance || 0) - (22 - 10 * tunnelView), player.offset || 0);
+        cameraPosition.set(
+          behind.x,
+          p.y + (11 - 6.2 * tunnelView) + Math.max(0, player.height || 0) * 0.45,
+          behind.z,
+        );
         if (!placed) {
           camera.position.copy(cameraPosition);
           placed = true;
         } else {
-          camera.position.lerp(cameraPosition, 1 - Math.exp(-safeDt * 8));
+          camera.position.lerp(cameraPosition, 1 - Math.exp(-safeDt * 7));
         }
+        lookAt.set(
+          ahead.x,
+          p.y + 2 + Math.max(0, player.height || 0) * 0.5 - 1.2 * tunnelView,
+          ahead.z,
+        );
         camera.lookAt(lookAt);
+        if (sunLight) {
+          sunLight.target.position.set(p.x, p.y, p.z);
+          sunLight.position.set(p.x + SUN_OFFSET.x, p.y + SUN_OFFSET.y, p.z + SUN_OFFSET.z);
+        }
+        raceSky?.update(camera, time);
+        weaponVisuals?.update(slotViews, time);
         renderer.render(scene, camera);
-      } catch {
+      } catch (error) {
+        console.error('Race view update failed:', error);
         contextLost = true;
         onContextLost();
       }
@@ -401,23 +528,11 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', lostHandler);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
-      trackGroup.traverse(disposeObject);
-      trackGroup.clear();
-      ground?.geometry.dispose();
-      ground?.material.dispose();
-      ground = null;
-      for (const template of templates.values()) disposeObject(template);
-      templates.clear();
-      for (const template of fallbackTemplates.values()) disposeObject(template);
-      fallbackTemplates.clear();
-      carSlots.forEach(slot => {
-        slot.group.clear();
-        slot.group.removeFromParent();
-        slot.model = null;
-      });
+      disposeScene();
       renderer.dispose();
       renderer.forceContextLoss?.();
       container.remove();
     },
   };
+  return api;
 }
