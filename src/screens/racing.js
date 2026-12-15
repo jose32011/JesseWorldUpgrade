@@ -3,7 +3,9 @@ import {flowSteps} from '../steps.js';
 import {readChoice} from '../games-data.js';
 import {showAccessDenied} from '../access.js';
 import {createRaceView} from '../racing/view.js';
-import {RACE_CARS, RACE_LAPS, RACE_TRACKS, raceCarType, raceLap, raceTrack} from '../racing/tracks.js';
+import {RACE_CARS, RACE_LAPS, RACE_TRACKS, createRaceGrid, raceCarType, raceLap, raceTrack} from '../racing/tracks.js';
+import {raceFinished, stepRace} from '../racing/physics.js';
+import {renderCarPreviews} from '../racing/previews.js';
 
 // Racing · Race Island. The race rooms live on the JesseWorld race socket
 // (/multiplayer?mode=racing). The server drives both cars and sends the race
@@ -56,7 +58,7 @@ export default function racingScreen(ctx) {
         <p class="lead">${trainer
           ? (online
             ? `${ctx.esc(trainer.name)}, you enter the online race. Choose a car and a track. Race the other trainer over ${RACE_LAPS} laps.`
-            : `${ctx.esc(trainer.name)}, choose a car and a track. The race opens for two online racers. Host a race, or join a trainer who is waiting.`)
+            : `${ctx.esc(trainer.name)}, choose a car and a track. Race solo against 7 AI cars, or race a second trainer online. Host a race, or join a trainer who is waiting.`)
           : 'Create a trainer before you race.'}</p>
       </header>
       ${trainer ? `
@@ -80,11 +82,13 @@ export default function racingScreen(ctx) {
           <section class="race-garage" id="race-garage">
             <span class="kicker">${icons.car} Race Island garage</span>
             <h2>Choose your car and track</h2>
-            <p class="race-status" id="race-status" role="status">Ready. Pick a car, then host or join a race.</p>
+            <p class="race-status" id="race-status" role="status">Ready. Pick a car and track. Race solo vs AI, or host or join a race.</p>
             <div class="race-cars" id="race-cars">
               ${RACE_CARS.map(car => `
                 <button type="button" class="race-car-pick" data-car="${car.id}" aria-pressed="${car.id === carId}">
-                  <span class="race-car-swatch" style="background:#${car.color.toString(16).padStart(6, '0')}"></span>
+                  <span class="race-car-visual" data-car-visual="${car.id}">
+                    <span class="race-car-swatch" style="background:#${car.color.toString(16).padStart(6, '0')}"></span>
+                  </span>
                   <b>${ctx.esc(car.name)}</b>
                   <small>${ctx.esc(car.description)}</small>
                   <small>${Math.round(car.speed * 3.6)} km/h · Boost ${Math.round(car.boost * 3.6)}</small>
@@ -97,9 +101,11 @@ export default function racingScreen(ctx) {
               </select>
             </label>
             <div class="race-garage-actions">
+              <button class="btn blue" type="button" id="race-solo">${icons.flag || icons.car} Race solo vs AI</button>
               <button class="btn primary" type="button" id="race-go">${pendingIntent.startsWith('join:') ? `Join race ${ctx.esc(pendingIntent.slice(5).toUpperCase())}` : 'Host or join race'}</button>
               <button class="btn ghost" type="button" data-route="games">Back to Games</button>
             </div>
+            <p class="race-hint race-garage-hint">Solo race: you against 7 AI cars on the same track. Use the same controls as an online race.</p>
             <div class="race-wait" id="race-wait" hidden></div>
           </section>
           <div id="race-host" class="race-host" hidden></div>
@@ -146,6 +152,8 @@ export default function racingScreen(ctx) {
       const statusEl = q('#race-status');
       const waitEl = q('#race-wait');
       const goButton = q('#race-go');
+      const soloButton = q('#race-solo');
+      const barNote = q('#race-bar-note');
       const hostEl = q('#race-host');
       const hud = q('#race-hud');
       const resultEl = q('#race-result');
@@ -180,6 +188,8 @@ export default function racingScreen(ctx) {
       let frame = 0;
       let lastFrame = 0;
       let inputTimer = null;
+      let solo = null;
+      let viewLost = false;
       const held = new Set();
 
       function send(data) {
@@ -192,11 +202,20 @@ export default function racingScreen(ctx) {
         if (statusEl) statusEl.textContent = text;
       }
 
+      function stopSolo() {
+        solo = null;
+        held.clear();
+        countdownEl.textContent = '';
+      }
+
       function showGarage(show) {
         garage.hidden = !show;
         hostEl.hidden = show;
         hud.hidden = show;
-        if (show) resultEl.hidden = true;
+        if (show) {
+          resultEl.hidden = true;
+          if (solo) stopSolo();
+        }
         leaveButton.hidden = show;
       }
 
@@ -218,10 +237,106 @@ export default function racingScreen(ctx) {
         if (hostEl && !hostEl.hidden) view?.setTrack(trackId);
       }
 
+      function handleViewLost() {
+        if (!alive) return;
+        viewLost = true;
+        solo = null;
+        wanted = false;
+        if (socket) {
+          if (roomState) send({type: 'raceLeave'});
+          socket.close();
+          socket = null;
+        }
+        connected = false;
+        selfId = null;
+        roomState = null;
+        countdownEl.textContent = '';
+        hud.hidden = true;
+        resultEl.hidden = false;
+        q('#race-result-title').textContent = '3D view stopped';
+        q('#race-result-text').textContent = 'This device ran out of graphics memory. Close other tabs, then tap Back to garage.';
+        q('#race-again').textContent = 'Back to garage';
+      }
+
       function ensureView() {
         if (view || !hostEl) return;
-        view = createRaceView(hostEl);
+        viewLost = false;
+        view = createRaceView(hostEl, {onContextLost: handleViewLost});
         if (view) view.setTrack(trackId);
+      }
+
+      function updateSoloHud() {
+        if (!solo) return;
+        const cars = solo.cars;
+        const player = cars[0];
+        countdownEl.textContent = solo.phase === 'countdown' ? `Starting in ${Math.max(1, Math.ceil(solo.countdown))}…` : '';
+        if (!player) return;
+        const place = 1 + cars.filter((car, index) => index !== 0 && (car.distance || 0) > (player.distance || 0)).length;
+        hudPos.textContent = `${place} / ${cars.length}`;
+        hudLap.textContent = `Lap ${raceLap(player.distance || 0)} / ${RACE_LAPS}`;
+        hudSpeed.textContent = `${Math.round((player.speed || 0) * 3.6)} km/h`;
+        hudBoost.value = Math.round(player.boostEnergy ?? 100);
+      }
+
+      function finishSolo(winnerIndex) {
+        if (!solo) return;
+        solo.phase = 'finished';
+        held.clear();
+        const winner = solo.cars[winnerIndex];
+        const won = winnerIndex === 0;
+        q('#race-result-title').textContent = won
+          ? `🏆 You win the ${RACE_LAPS}-lap race!`
+          : `🏁 ${raceCarType(winner.car).name} (AI) wins`;
+        q('#race-result-text').textContent = `${raceTrack(trackId).name} · ${raceCarType(solo.cars[0].car).name} · Solo vs 7 AI racers`;
+        q('#race-again').textContent = 'Race again';
+        resultEl.hidden = false;
+        hud.hidden = true;
+      }
+
+      function startSolo() {
+        if (!alive) return;
+        wanted = false;
+        discovering = false;
+        pendingStart = false;
+        clearTimeout(retryTimer);
+        clearTimeout(connectTimer);
+        clearTimeout(startTimer);
+        if (socket) {
+          if (roomState) send({type: 'raceLeave'});
+          socket.close();
+          socket = null;
+        }
+        connected = false;
+        selfId = null;
+        roomState = null;
+        seat = 0;
+        ensureView();
+        if (!view) {
+          setStatus('This browser cannot draw the 3D race. Use a newer browser to play.');
+          return;
+        }
+        if (viewLost) {
+          view.dispose();
+          view = null;
+          viewLost = false;
+          ensureView();
+          if (!view) {
+            setStatus('This browser cannot draw the 3D race. Use a newer browser to play.');
+            return;
+          }
+        }
+        view.setTrack(trackId);
+        const cars = createRaceGrid([{car: carId}]);
+        solo = {phase: 'countdown', countdown: 3.2, cars, lastReset: false, accum: 0, hudClock: 0};
+        held.clear();
+        view.setCars(cars, 0);
+        showGarage(false);
+        leaveButton.hidden = false;
+        resultEl.hidden = true;
+        q('#race-again').textContent = 'Race again';
+        hudTrack.textContent = raceTrack(trackId).name;
+        if (barNote) barNote.textContent = 'Solo race · 7 AI cars';
+        updateSoloHud();
       }
 
       function hostRace() {
@@ -357,7 +472,9 @@ export default function racingScreen(ctx) {
       }
 
       function handleState(msg) {
+        if (viewLost) return;
         roomState = msg;
+        if (solo) stopSolo();
         const players = Array.isArray(msg.players) ? msg.players : [];
         seat = players.findIndex(player => player.id === selfId);
         if (msg.track && msg.track !== trackId) chooseTrack(msg.track);
@@ -388,9 +505,10 @@ export default function racingScreen(ctx) {
         startTimer = null;
         ensureView();
         view?.setTrack(msg.track || trackId);
-        view?.setCars(msg.cars || []);
+        view?.setCars(msg.cars || [], seat >= 0 ? seat : 0);
         showGarage(false);
         leaveButton.hidden = false;
+        if (barNote) barNote.textContent = 'Online race · 2 racers';
         hudTrack.textContent = raceTrack(msg.track || trackId).name;
         updateHud(msg);
         if (msg.phase === 'finished') {
@@ -430,6 +548,7 @@ export default function racingScreen(ctx) {
         q('#race-result-text').textContent = winner
           ? `${raceTrack(msg.track).name} · ${raceCarType(car).name}${players.length > 1 ? ` · ${players.length} racers` : ''}`
           : 'The race is over.';
+        q('#race-again').textContent = 'Race again';
         resultEl.hidden = false;
         hud.hidden = true;
       }
@@ -452,12 +571,45 @@ export default function racingScreen(ctx) {
       }
 
       function leaveRace() {
+        if (solo) {
+          stopSolo();
+          showGarage(true);
+          goButton.hidden = false;
+          goButton.disabled = false;
+          if (barNote) barNote.textContent = 'Race room · 2 racers';
+          setStatus('Ready. Pick a car and track. Race solo vs AI, or host or join a race.');
+          return;
+        }
         wanted = false;
         if (roomState) send({type: 'raceLeave'});
         ctx.go('games');
       }
 
+      function resetAfterViewLost() {
+        if (roomState) send({type: 'raceLeave'});
+        roomState = null;
+        solo = null;
+        held.clear();
+        wanted = false;
+        view?.dispose();
+        view = null;
+        viewLost = false;
+        showGarage(true);
+        goButton.hidden = false;
+        goButton.disabled = false;
+        if (barNote) barNote.textContent = 'Race room · 2 racers';
+        setStatus('Ready. Pick a car and track. Race solo vs AI, or host or join a race.');
+      }
+
       function raceAgain() {
+        if (viewLost) {
+          resetAfterViewLost();
+          return;
+        }
+        if (solo) {
+          startSolo();
+          return;
+        }
         reopening = true;
         held.clear();
         send({type: 'raceLeave'});
@@ -481,6 +633,7 @@ export default function racingScreen(ctx) {
         button.addEventListener('click', () => chooseCar(button.dataset.car));
       });
       trackSelect.addEventListener('change', () => chooseTrack(trackSelect.value));
+      soloButton.addEventListener('click', startSolo);
       goButton.addEventListener('click', () => {
         goButton.disabled = true;
         attempts = 0;
@@ -531,11 +684,63 @@ export default function racingScreen(ctx) {
         frame = requestAnimationFrame(loop);
         const dt = Math.min(0.1, (now - lastFrame) / 1000 || 0);
         lastFrame = now;
+        if (document.hidden) return;
+        if (solo && !hostEl.hidden) {
+          const safeDt = Math.min(Math.max(dt, 0), 0.1);
+          if (solo.phase === 'countdown') {
+            solo.countdown -= safeDt;
+            if (solo.countdown <= 0) {
+              solo.phase = 'racing';
+              solo.countdown = 0;
+              solo.accum = 0;
+            }
+          } else if (solo.phase === 'racing') {
+            solo.accum += safeDt;
+            const track = raceTrack(trackId);
+            const input = inputState();
+            if (input.reset && !solo.lastReset && !solo.cars[0].falling) solo.cars[0].falling = 0.01;
+            solo.lastReset = input.reset;
+            let steps = 0;
+            while (solo.accum >= 1 / 120 && steps < 6) {
+              stepRace(solo.cars, 1 / 120, input, track);
+              solo.accum -= 1 / 120;
+              steps += 1;
+            }
+            if (steps === 6) solo.accum = 0;
+            let winnerIndex = -1;
+            solo.cars.forEach((car, index) => {
+              if (!raceFinished(car)) return;
+              if (winnerIndex < 0 || car.distance > solo.cars[winnerIndex].distance) winnerIndex = index;
+            });
+            if (winnerIndex >= 0) finishSolo(winnerIndex);
+          }
+          solo.hudClock += safeDt;
+          if (solo.hudClock >= 0.1) {
+            solo.hudClock = 0;
+            updateSoloHud();
+          }
+          view?.update(safeDt, solo.cars, 0, true);
+          return;
+        }
         const show = roomState && (roomState.phase === 'countdown' || roomState.phase === 'racing' || roomState.phase === 'finished');
         if (show && view && !hostEl.hidden) view.update(dt, roomState.cars || [], seat >= 0 ? seat : 0, true);
       };
       frame = requestAnimationFrame(loop);
       inputTimer = setInterval(sendInput, 50);
+
+      // Draw a small picture of each car for the garage cards.
+      renderCarPreviews().then(urls => {
+        if (!alive) return;
+        for (const [id, url] of Object.entries(urls)) {
+          const visual = root.querySelector(`[data-car-visual="${id}"]`);
+          if (!visual) continue;
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = `${raceCarType(id).name} 3D preview`;
+          img.draggable = false;
+          visual.replaceChildren(img);
+        }
+      }).catch(() => {});
 
       this.destroy = () => {
         alive = false;
@@ -555,6 +760,8 @@ export default function racingScreen(ctx) {
         if (roomState) send({type: 'raceLeave'});
         socket?.close();
         socket = null;
+        solo = null;
+        held.clear();
         view?.dispose();
         view = null;
       };

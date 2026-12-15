@@ -31,6 +31,13 @@ export const RACE_CARS = [
 
 export const raceCarType = id => RACE_CARS.find(car => car.id === id) || RACE_CARS[0];
 
+export const CAR_MODEL_FILES = {
+  comet: '/models/racing/cars/gt-race-car.glb',
+  viper: '/models/racing/cars/drift-sedan.glb',
+  ridge: '/models/racing/cars/group-b-rally-car.glb',
+  thunder: '/models/racing/cars/drag-racing-muscle-car.glb',
+};
+
 export function createRaceGrid(humans = []) {
   return Array.from({length: 8}, (_, i) => {
     const type = raceCarType(humans[i]?.car || RACE_CARS[i % RACE_CARS.length].id);
