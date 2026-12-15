@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09121c">
+<meta name="description" content="Host or join a two-player 3D naval battle in JesseWorld Arcade.">
+<title>Fleet Command · JesseWorld Arcade</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand"><span class="brand-icon" aria-hidden="true">⚓</span><div><strong>FLEET COMMAND</strong><small>JESSEWORLD ARCADE</small></div></div>
+  <div class="header-actions"><button id="rules-button" class="quiet" aria-label="How to play">? <span>How to play</span></button><button id="audio" class="quiet" aria-pressed="true">Sound on</button><button id="restart" class="quiet">Restart</button><button id="open-lobby" class="quiet">Lobby</button></div>
+</header>
+<main class="shell">
+  <div class="mission-title"><div><p class="eyebrow"><i></i> <span id="game-mode">JESSEWORLD / MULTIPLAYER</span></p><h1>Battle Stations</h1></div><div id="phase" class="phase"><i></i> FLEET DEPLOYMENT</div></div>
+  <section class="viewport" aria-label="Animated fleet view">
+    <div id="scene"></div>
+    <div class="hud"><span class="live"><i></i> LIVE FEED</span><span id="camera-label">FRIENDLY WATERS</span></div>
+    <div class="sight" aria-hidden="true"></div>
+    <div class="view-footer"><span id="view-help">Drag to orbit · Scroll or pinch to zoom</span><div class="camera-actions"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="fleet-map">Fleet map</button><button id="camera-reset" aria-label="Reset camera">◎</button><button id="cinematic" aria-pressed="true" title="Toggle animated attack camera">Cinematic on</button></div></div>
+    <div id="impact" class="impact" aria-hidden="true"></div>
+  </section>
+  <div class="workspace" data-board="player">
+    <nav class="board-switch" aria-label="Battle grids" hidden>
+      <button id="board-player" aria-controls="player-board" aria-pressed="true">Your Fleet</button>
+      <button id="board-enemy" aria-controls="enemy-board" aria-pressed="false">Enemy Waters</button>
+    </nav>
+    <section id="player-board" class="panel board-panel friendly" aria-labelledby="friendly-title">
+      <div class="panel-head"><div><p class="eyebrow">DEFENSE</p><h2 id="friendly-title">Your Fleet</h2></div><span id="friendly-count" class="count">0 / 5</span></div>
+      <div id="player-grid" class="grid" role="group" aria-label="Your fleet grid"></div>
+      <p class="board-foot"><span class="legend ship"></span> Your ship <span class="legend hit"></span> Hit <span class="legend miss"></span> Miss</p>
+    </section>
+    <section id="enemy-board" class="panel board-panel hostile" aria-labelledby="hostile-title">
+      <div class="panel-head"><div><p class="eyebrow">OFFENSE</p><h2 id="hostile-title">Enemy Waters</h2></div><span id="enemy-count" class="count">5 / 5</span></div>
+      <div id="enemy-grid" class="grid" role="group" aria-label="Enemy targeting grid"></div>
+      <p class="board-foot"><span class="legend hit"></span> Hit <span class="legend sunk"></span> Sunk <span class="legend miss"></span> Miss</p>
+    </section>
+    <aside class="panel command" aria-labelledby="command-title">
+      <div class="panel-head"><div><p class="eyebrow">OPERATIONS</p><h2 id="command-title">Fleet Orders</h2></div></div>
+      <div id="room-info" class="room-info" hidden><div><strong id="room-name"></strong><small id="room-peer"></small></div><button id="leave-room">Leave game</button></div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div id="placement">
+        <div id="fleet" class="fleet"></div>
+        <div class="split"><button id="rotate" disabled title="Keyboard shortcut R">↻ <span id="direction">Horizontal</span></button><button id="random" disabled>Quick deploy</button></div>
+      </div>
+      <div id="combat" hidden>
+        <fieldset><legend>Weapon</legend><label><input type="radio" name="weapon" value="cannon" checked> Cannon</label><label><input type="radio" name="weapon" value="torpedo"> Torpedo</label></fieldset>
+        <div class="split"><button id="view-player">Your fleet</button><button id="view-enemy">Enemy waters</button></div>
+      </div>
+      <button id="action" class="primary" disabled>Start battle</button>
+      <div class="log-title"><span>Combat log</span><span id="round">STANDBY</span></div>
+      <ol id="log" class="log" aria-label="Combat log"></ol>
+    </aside>
+  </div>
+</main>
+<dialog id="lobby" aria-labelledby="lobby-title">
+  <p class="eyebrow">JESSEWORLD ARCADE</p>
+  <h2 id="lobby-title">Fleet Command</h2>
+  <p class="lobby-intro">Host a game, or join a game from the list.</p>
+  <form id="host-game" class="host-game">
+    <label for="game-name">Game name</label>
+    <div><input id="game-name" name="name" maxlength="32" placeholder="Fleet battle" required><button class="primary">Host game</button></div>
+  </form>
+  <div class="lobby-list-head"><h3>Open games</h3><button id="refresh-games" type="button">Refresh</button></div>
+  <ul id="game-list" aria-label="Open games"></ul>
+  <p id="lobby-status" role="status"></p>
+  <button id="practice" type="button">Solo practice</button>
+</dialog>
+<dialog id="confirm-leave" aria-labelledby="leave-title">
+  <h2 id="leave-title">Leave this game?</h2>
+  <p>Leaving closes the game for both players.</p>
+  <form method="dialog" class="split"><button value="cancel">Keep playing</button><button value="leave">Leave game</button></form>
+</dialog>
+<dialog id="rules"><form method="dialog"><button class="close" aria-label="Close">×</button></form><p class="eyebrow">FIELD MANUAL</p><h2>How to play</h2><ol><li>Select a ship, then tap its starting square on Your Fleet. On desktop you can also drag a ship from the list onto a square.</li><li>Change orientation with the rotation button or <kbd>R</kbd>. Ships may touch, but must fit inside the grid and cannot overlap. Quick deploy places all five at once.</li><li>In multiplayer, both players must ready their fleets. Once the match starts, select a square in Enemy Waters, then choose Fire. Cannon and torpedo have the same game effect. Hits and misses both pass the turn to the opponent.</li><li>Hit every segment of a ship to sink it. Sink all five enemy ships first to win.</li></ol><p>Use arrow keys to navigate either board and Enter to select a square. Toggle the cinematic camera in the viewport controls.</p></dialog>
+<script type="module" src="./game.js?v=2"></script>
+</body>
+</html>

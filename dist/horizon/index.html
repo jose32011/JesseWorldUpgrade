@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Pokémon Horizons — Rising Volt Tacklers</title>
+    <meta name="description" content="Pokémon Horizons: join the Rising Volt Tacklers on a fan-made 3D catching adventure built with the Pokémon 3D API." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="/horizon/assets/index-horizon-lobby.js?v=3"></script>
+    <link rel="stylesheet" crossorigin href="/horizon/assets/index-DqPyYbaV.css">
+    <link rel="stylesheet" href="/horizon/battle-effects.css">
+    <script>
+      // The Jesse Games lobby passes its saved trainer in the link.
+      (function () {
+        var name = new URLSearchParams(location.search).get('name');
+        if (!name) return;
+        try { localStorage.setItem('horizon-name', name.slice(0, 16)); } catch (error) {}
+      })();
+    </script>
+    <style>
+      /* Intro film: full screen over the loading screen, gone after it ends. */
+      #introFilm{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#100309;transition:opacity .6s ease}
+      #introFilm.intro-gone{opacity:0;pointer-events:none}
+      #introVideo{width:100%;height:100%;object-fit:cover;background:#100309}
+      .intro-bar{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
+      .intro-btn{border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(4,10,20,.6);color:#fff;font:600 13px/1 Outfit,system-ui,sans-serif;letter-spacing:.04em;padding:11px 16px;cursor:pointer}
+      .intro-btn:hover,.intro-btn:focus-visible{background:rgba(107,7,18,.85);border-color:#ffcb05;outline:none}
+      @media(max-width:700px){
+        #introVideo{max-width:100%;max-height:100%;object-fit:contain}
+        .intro-bar{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));gap:8px}
+        .intro-btn{padding:10px 12px;font-size:12px}
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="introFilm" role="region" aria-label="Pokémon Horizons intro film">
+      <video id="introVideo" src="intro/pokemon-horizons-intro.webm?v=3" poster="intro/airship.png" muted playsinline preload="auto"></video>
+      <div class="intro-bar">
+        <button id="introSound" class="intro-btn" type="button">🔇 Sound off</button>
+        <button id="introSkip" class="intro-btn" type="button">Skip intro ✕</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        const film = document.getElementById('introFilm');
+        if (!film) return;
+        const video = document.getElementById('introVideo');
+        const skip = document.getElementById('introSkip');
+        const sound = document.getElementById('introSound');
+        let closed = false;
+        function close(reason) {
+          if (closed) return;
+          closed = true;
+          video.pause();
+          film.classList.add('intro-gone');
+          setTimeout(function () { film.remove(); }, 700);
+          console.info('Horizon intro closed · ' + reason);
+        }
+        skip.addEventListener('click', function () { close('skip button'); });
+        video.addEventListener('ended', function () { close('video ended'); });
+        video.addEventListener('error', function () {
+          console.error('Horizon intro video failed to load', video.error && video.error.code, video.currentSrc);
+          close('load error');
+        });
+        video.addEventListener('playing', function () {
+          console.info('Horizon intro playing · ' + video.currentSrc);
+        });
+        sound.addEventListener('click', function () {
+          video.muted = !video.muted;
+          sound.textContent = video.muted ? '🔇 Sound off' : '🔊 Sound on';
+          if (!video.muted) video.play().catch(function () {});
+        });
+        // A tap on the film starts playback when the browser blocked autoplay.
+        film.addEventListener('click', function (event) {
+          if (event.target.closest('button')) return;
+          if (video.paused) video.play().catch(function () {});
+        });
+        const started = video.play();
+        if (started && started.catch) started.catch(function (error) {
+          console.warn('Horizon intro autoplay blocked · ' + error.message);
+        });
+      })();
+    </script>
+    <script type="module" src="/horizon/battle-effects.js"></script>
+    <script src="/horizon/evolve-tera.js?v=3" defer></script>
+
+    <div id="hud" class="hidden">
+      <header class="hud-top">
+        <div class="brand"><span class="brand-ball"></span> POKÉMON <b>HORIZONS</b></div>
+        <div class="stats">
+          <div class="stat coins"><span id="coinCount">140</span><small>COINS</small></div>
+          <div class="stat"><span id="ballCount">15</span><small id="ballLabel">POKÉ BALL</small></div>
+          <div class="stat"><span><span id="dexCount">0</span><em>/</em><span id="dexTotal">49</span></span><small>CAUGHT</small></div>
+        </div>
+        <div class="hud-actions">
+          <button id="battleBtn" class="icon-btn wide" title="Battle a wild Pokémon (B)">BATTLE</button>
+          <button id="shopBtn" class="icon-btn wide" title="Brave Olivine Supply Shop">SHOP</button>
+          <button id="dexBtn" class="icon-btn wide" title="Open Pokédex (Tab)">DEX</button>
+          <button id="mpBtn" class="icon-btn wide" title="Online trainers"><span id="onlineCount">0</span> ONLINE</button>
+          <button id="soundBtn" class="icon-btn" title="Toggle sound">🔊</button>
+        </div>
+      </header>
+
+      <div id="crosshair"><span class="ch-dot"></span><span class="ch-ring"></span></div>
+      <div id="prompt" class="hidden"></div>
+
+      <div id="questHud">
+        <div class="quest-head">
+          <span class="quest-tag">RISING VOLT MISSION</span>
+          <span id="questStep">1 / 5</span>
+        </div>
+        <strong id="questTitle">Join the crew</strong>
+        <p id="questDesc">Talk to Captain Friede by the camp.</p>
+      </div>
+
+      <footer class="hud-bottom">
+        <div id="party" class="party"></div>
+        <div class="hint">
+          <span><b>WASD</b> move</span>
+          <span><b>Shift</b> sprint</span>
+          <span><b>Space</b> jump</span>
+          <span><b>E</b> / click throw or talk</span>
+          <span><b>B</b> battle</span>
+          <span><b>Tab</b> Pokédex</span>
+          <span><b>Q</b> switch ball</span>
+          <span><b>F</b> shop</span>
+          <span><b>Esc</b> pause</span>
+        </div>
+      </footer>
+    </div>
+
+    <div id="toasts"></div>
+
+    <div id="loadingScreen" class="overlay">
+      <div class="loading-card">
+        <div class="logo-mark"><span class="logo-ball"></span></div>
+        <h1>POKÉMON <span>HORIZONS</span></h1>
+        <p id="loadingText">Boarding the Brave Olivine…</p>
+        <div class="bar"><div id="loadingBar"></div></div>
+        <div id="loadingPct">0%</div>
+      </div>
+    </div>
+
+    <div id="titleScreen" class="overlay hidden">
+      <div class="title-inner">
+        <div class="eyebrow">A FAN-MADE 3D ADVENTURE</div>
+        <h1>POKÉMON <span>HORIZONS</span></h1>
+        <p class="tagline">
+          Join Liko, Roy, Friede and Captain Pikachu on the Brave Olivine. Work as a
+          Rising Volt Tracker, fill the Pokédex, and follow the mystery of the altar —
+          where Terapagos and the black Rayquaza wait.
+        </p>
+        <div class="title-actions">
+          <button id="startBtn" class="btn primary">Begin Adventure</button>
+          <button id="continueBtn" class="btn ghost hidden">Continue Voyage</button>
+        </div>
+        <div class="title-online">
+          <div class="title-online-head">
+            <strong>OPEN GAMES</strong>
+            <span id="titleMpStatus">Online is on. Open a room, or tap one to join.</span>
+          </div>
+          <div id="titleLobby" class="lobby-list"></div>
+          <div class="title-online-row">
+            <input id="titleRoomCode" maxlength="24" autocomplete="off" spellcheck="false" placeholder="ROOM CODE" />
+            <button id="titleHostBtn" class="btn ghost small">Host room</button>
+            <button id="titleJoinBtn" class="btn ghost small">Join</button>
+          </div>
+        </div>
+        <div class="controls">
+          <div><b>WASD</b><span>Move</span></div>
+          <div><b>Mouse</b><span>Look</span></div>
+          <div><b>Shift</b><span>Sprint</span></div>
+          <div><b>Space</b><span>Jump</span></div>
+          <div><b>E / Click</b><span>Throw Ball</span></div>
+          <div><b>B</b><span>Battle</span></div>
+          <div><b>Tab</b><span>Pokédex</span></div>
+        </div>
+        <p class="touch-hint">On a phone, use the stick on the left and the buttons on the right.</p>
+        <p class="credits">
+          3D models via <a href="https://github.com/Pokemon-3D-api" target="_blank" rel="noreferrer">Pokémon 3D API</a>.
+          Non-commercial fan project — Pokémon © Nintendo, Creatures Inc., GAME FREAK inc.
+        </p>
+      </div>
+    </div>
+
+    <div id="dexPanel" class="overlay hidden">
+      <div class="panel full">
+        <header class="panel-head">
+          <div>
+            <h2>Horizons Pokédex</h2>
+            <p><strong id="dexCaught">0 / 49</strong> registered · catch them all across the island</p>
+          </div>
+          <button id="dexCloseBtn" class="btn ghost small">Close</button>
+        </header>
+        <div id="dexGrid" class="dex-grid"></div>
+      </div>
+    </div>
+
+    <div id="shopPanel" class="overlay hidden">
+      <div class="panel shop">
+        <header class="panel-head">
+          <div>
+            <p class="shop-eyebrow">BRAVE OLIVINE SUPPLY</p>
+            <h2>Ship Supply</h2>
+            <p class="shop-wallet"><span id="shopCoins">0</span> coins</p>
+            <p id="shopStock" class="shop-stock">0 Poké · 0 Great · 0 Ultra · 0 Master</p>
+          </div>
+          <button id="shopCloseBtn" class="btn ghost small">Close</button>
+        </header>
+        <div id="shopGrid" class="shop-grid"></div>
+        <p class="shop-note">Earn coins by catching Pokémon and collecting supply drops around the island.</p>
+      </div>
+    </div>
+
+    <div id="pausePanel" class="overlay hidden">
+      <div class="panel small">
+        <h2>Paused</h2>
+        <p>Your journey is saved automatically.</p>
+        <button id="resumeBtn" class="btn primary">Resume</button>
+        <div class="pause-actions">
+          <button id="pauseBattleBtn" class="btn ghost small">Battle</button>
+          <button id="pauseOnlineBtn" class="btn ghost small">Online trainers</button>
+          <button id="pauseMenuBtn" class="btn ghost small">Main menu</button>
+        </div>
+        <div class="controls compact">
+          <div><b>WASD</b><span>Move</span></div>
+          <div><b>Shift</b><span>Sprint</span></div>
+          <div><b>Space</b><span>Jump</span></div>
+          <div><b>E</b><span>Throw</span></div>
+          <div><b>Tab</b><span>Pokédex</span></div>
+          <div><b>Esc</b><span>Pause</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="touchPad" class="hidden">
+      <div id="stick" class="stick"><div id="stickKnob" class="stick-knob"></div></div>
+      <div class="touch-actions">
+        <button class="tbtn" data-touch="jump">JUMP</button>
+        <button class="tbtn" data-touch="ball">BALL</button>
+        <button class="tbtn" data-touch="battle">BATTLE</button>
+        <button class="tbtn throw" data-touch="throw">THROW</button>
+        <button class="tbtn tiny" data-touch="sprint">RUN</button>
+        <button class="tbtn tiny" data-touch="dex">DEX</button>
+        <button class="tbtn tiny" data-touch="shop">SHOP</button>
+        <button class="tbtn tiny" data-touch="menu">MENU</button>
+      </div>
+    </div>
+
+    <div id="battlePanel" class="overlay battle hidden">
+      <div class="battle-stage">
+        <div class="battle-top">
+          <span id="battleTag" class="battle-tag">WILD BATTLE</span>
+          <button id="battleRun" class="btn ghost small">Run</button>
+        </div>
+        <div class="battle-field">
+          <canvas id="battleCanvas"></canvas>
+          <div class="battle-hud foe">
+            <div class="battle-card">
+              <div class="battle-name"><strong id="foeName">Wild</strong><span id="foeLevel">Lv 4</span></div>
+              <div class="hp-track"><div id="foeHp" class="hp-fill foe"></div></div>
+            </div>
+          </div>
+          <div class="battle-hud ally">
+            <div class="battle-card">
+              <div class="battle-name"><strong id="allyName">Pikachu</strong><span id="allyLevel">Lv 6</span></div>
+              <div class="hp-track"><div id="allyHp" class="hp-fill ally"></div></div>
+            </div>
+          </div>
+        </div>
+        <p id="battleLog" class="battle-log">A wild Pokémon appeared!</p>
+        <div class="battle-actions">
+          <div id="moveGrid" class="move-grid"></div>
+          <button id="battleBall" class="btn ghost bag-btn">BAG · Poké Ball ×15</button>
+          <button id="battleTera" class="btn ghost tera-btn hidden" type="button" aria-pressed="false">💎 TERA</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mpPanel" class="overlay hidden">
+      <div class="panel mp-panel">
+        <header class="panel-head">
+          <div>
+            <p class="shop-eyebrow">RISING VOLT NETWORK</p>
+            <h2>Online trainers</h2>
+            <p id="mpStatus" class="mp-status">You are offline.</p>
+          </div>
+          <button id="mpClose" class="btn ghost small">Close</button>
+        </header>
+        <div class="mp-fields">
+          <label>Trainer name<input id="mpName" maxlength="16" autocomplete="nickname" /></label>
+          <label>Room<input id="mpRoom" maxlength="24" autocomplete="off" /></label>
+          <button id="mpConnect" class="btn primary small">Connect</button>
+          <button id="mpHost" class="btn ghost small">Host</button>
+        </div>
+        <div id="mpLobby" class="lobby-list"></div>
+        <div id="mpList" class="mp-list"></div>
+        <div id="mpLog" class="mp-log"></div>
+        <div class="mp-chat">
+          <input id="mpInput" maxlength="160" placeholder="Say something to the crew…" autocomplete="off" />
+          <button id="mpSend" class="btn ghost small">Send</button>
+        </div>
+        <p class="shop-note">The game server runs the rooms. Host a room, share its code, and a friend can join on the same address.</p>
+      </div>
+    </div>
+
+    <div id="challengePanel" class="overlay hidden">
+      <div class="panel small challenge">
+        <p class="shop-eyebrow">TRAINER BATTLE</p>
+        <h2 id="challengeName">A trainer</h2>
+        <p>wants to battle you.</p>
+        <div class="pause-actions">
+          <button id="challengeAccept" class="btn primary small">Accept</button>
+          <button id="challengeDecline" class="btn ghost small">Decline</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Show the lobby trainer and the solo setup on the title screen.
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var name = params.get('name');
+        if (!name) return;
+        var done = false;
+        var observer = new MutationObserver(paint);
+        function paint() {
+          if (done) return;
+          var inner = document.querySelector('#titleScreen .title-inner');
+          if (!inner) return;
+          done = true;
+          observer.disconnect();
+          var line = document.createElement('p');
+          line.className = 'lobby-trainer';
+          line.textContent = 'Trainer ' + name
+            + (params.get('mode') ? ' · ' + params.get('mode') : '')
+            + (params.get('world') ? ' · ' + params.get('world') : '');
+
+          var actions = inner.querySelector('.title-actions');
+          inner.insertBefore(line, actions || inner.firstChild);
+        }
+        paint();
+        observer.observe(document.body, {childList: true, subtree: true});
+      })();
+    </script>
+
+    <style>
+      /* Horizon lobby: Pokémon red, gold and warm embers. */
+      #titleRoomCode, #titleJoinBtn { display: none !important; }
+
+      #titleScreen {
+        background:
+          radial-gradient(ellipse at 50% 4%, rgba(224, 27, 43, .36), transparent 58%),
+          radial-gradient(ellipse at 50% 68%, rgba(255, 203, 5, .16), transparent 56%),
+          linear-gradient(180deg, rgba(16, 3, 9, .8) 0%, rgba(16, 3, 9, .92) 55%, rgba(8, 1, 4, .97) 100%);
+        font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+        scrollbar-color: #ffcb05 #2a070d;
+        scrollbar-width: thin;
+      }
+
+      /* A red-gold glow behind the panel. */
+      #titleScreen::before {
+        content: "";
+        position: fixed;
+        top: 54%;
+        left: 50%;
+        width: min(88vmin, 720px);
+        aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        pointer-events: none;
+        opacity: .55;
+        background: radial-gradient(circle, rgba(255, 61, 72, .42) 0%, rgba(224, 27, 43, .18) 52%, transparent 72%);
+        box-shadow: 0 0 160px rgba(224, 27, 43, .24);
+      }
+
+      #titleScreen::-webkit-scrollbar { width: 10px; }
+      #titleScreen::-webkit-scrollbar-track { background: #2a070d; }
+      #titleScreen::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, #ffcb05, #c79b00);
+        border: 2px solid #2a070d;
+        border-radius: 999px;
+      }
+
+      #titleScreen .title-inner { position: relative; z-index: 1; width: min(640px, 94vw); }
+      #titleScreen .title-inner .tagline { margin-top: 12px; }
+      #titleScreen .title-actions { margin-top: 14px; }
+      #titleScreen .title-online { margin-top: 14px; margin-bottom: 14px; }
+
+      #titleScreen .eyebrow { color: #ffcb05; letter-spacing: .22em; }
+      #titleScreen .title-inner h1 { color: #fdeee7; font-weight: 900; letter-spacing: .12em; }
+      #titleScreen .title-inner h1 span { color: #ff3d48; }
+      #titleScreen .tagline { color: #f0c4bd; line-height: 1.6; }
+
+      #titleScreen .lobby-trainer {
+        display: inline-block;
+        margin: 10px auto 0;
+        padding: 5px 12px;
+        border: 2px solid rgba(255, 203, 5, .4);
+        border-radius: 999px;
+        background: rgba(255, 203, 5, .12);
+        color: #ffe9a8;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+      }
+
+      /* Buttons: red with warm light text. */
+      #titleScreen .btn { font-family: inherit; font-weight: 900; border-radius: 14px; }
+      #titleScreen .btn.primary {
+        background: linear-gradient(145deg, #ff3d48, #9c0f1c);
+        color: #fff5f0;
+        border: 2px solid #6b0712;
+        box-shadow: 0 4px 0 #6b0712, 0 12px 24px rgba(0, 0, 0, .38);
+      }
+      #titleScreen .btn.primary:hover { background: linear-gradient(145deg, #ff5a63, #b81322); }
+      #titleScreen .btn.ghost {
+        background: rgba(255, 255, 255, .06);
+        color: #fdeee7;
+        border: 2px solid rgba(255, 138, 138, .32);
+        box-shadow: 0 4px 0 rgba(0, 0, 0, .5);
+      }
+      #titleScreen .btn.ghost:hover { border-color: #ffcb05; }
+
+      /* The open games panel. */
+      #titleScreen .title-online {
+        max-width: 560px;
+        margin: 14px auto;
+        padding: 14px 16px 16px;
+        text-align: left;
+        border: 2px solid rgba(255, 138, 138, .26);
+        border-radius: 18px;
+        background: rgba(42, 7, 13, .92);
+        box-shadow: 0 16px 38px rgba(0, 0, 0, .55);
+      }
+      #titleScreen .title-online-head strong { color: #ffcb05; }
+      #titleScreen .title-online-head span { color: #c3928e; }
+
+      #titleScreen .lobby-row {
+        background: rgba(255, 255, 255, .05);
+        border: 2px solid rgba(255, 138, 138, .14);
+        border-radius: 12px;
+        padding: 9px 11px;
+      }
+      #titleScreen .lobby-row strong { color: #fdeee7; }
+      #titleScreen .lobby-row small { color: #c3928e; }
+      #titleScreen .lobby-row.current { border-color: #ff3d48; background: rgba(255, 61, 72, .12); }
+      #titleScreen .lobby-row .lobby-join {
+        background: linear-gradient(145deg, #ff3d48, #9c0f1c);
+        color: #fff5f0;
+        border: 2px solid #6b0712;
+        border-radius: 999px;
+        font-weight: 900;
+        padding: 6px 13px;
+      }
+      #titleScreen .lobby-row .lobby-join:disabled {
+        background: rgba(255, 255, 255, .12);
+        color: #c3928e;
+        border-color: rgba(255, 255, 255, .14);
+      }
+      #titleScreen .lobby-row .lobby-join:hover:not(:disabled) { background: #ff5a63; }
+
+      #titleScreen #titleLobby:has(.lobby-row)::after {
+        content: "Tap a room to join. No code needed.";
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        color: #b07872;
+      }
+
+      #titleScreen .mp-empty { color: #c3928e; }
+      #titleScreen .title-online-row { gap: 8px; }
+
+      /* Character strip. */
+      #hzChars { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+      .hz-chars-label {
+        margin: 0 0 6px;
+        font-size: 11px;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: #c3928e;
+      }
+      .hz-char {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 13px 5px 5px;
+        border: 2px solid rgba(255, 138, 138, .24);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, .06);
+        color: #fdeee7;
+        font: 700 13px/1 "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+        cursor: pointer;
+      }
+      .hz-char:hover { border-color: #ffcb05; }
+      .hz-char[aria-pressed="true"] { border-color: #ff3d48; background: rgba(255, 61, 72, .16); }
+      .hz-char-av {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+        font-size: 12px;
+        color: #12040a;
+        background: linear-gradient(150deg, #ffe066, #c79b00);
+        border: 2px solid #6b0712;
+      }
+
+      /* The control key cards are gone from the lobby. */
+      #titleScreen .controls { display: none !important; }
+      #titleScreen .touch-hint { color: #c3928e; }
+      #titleScreen .credits { color: #b07872; }
+      #titleScreen .credits a { color: #ffcb05; }
+
+      @media (max-width: 700px) {
+        #titleScreen .title-online { max-width: 94vw; padding: 12px 13px 14px; }
+        #titleScreen .title-online-row .btn { flex: 1 1 100%; }
+        #titleScreen .lobby-row { flex-wrap: wrap; }
+        #titleScreen .lobby-row small { flex: 1 1 100%; }
+      }
+    </style>
+    <script>
+      // Choose a character before you open a room or join one.
+      (function () {
+        var trainers = [];
+        try {
+          var store = JSON.parse(localStorage.getItem('jesse-games-trainers-v1') || 'null');
+          trainers = Array.isArray(store && store.trainers)
+            ? store.trainers.filter(function (trainer) { return trainer && trainer.name; })
+            : [];
+        } catch (error) {}
+        var chosen = '';
+        try { chosen = localStorage.getItem('horizon-name') || ''; } catch (error) {}
+
+        function paintChars() {
+          var strip = document.getElementById('hzChars');
+          if (!strip) return;
+          strip.innerHTML = '';
+          trainers.forEach(function (trainer) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'hz-char';
+            button.setAttribute('aria-pressed', String(trainer.name === chosen));
+            var avatar = document.createElement('span');
+            avatar.className = 'hz-char-av';
+            avatar.textContent = String(trainer.name).trim().charAt(0).toUpperCase();
+            var label = document.createElement('span');
+            label.textContent = trainer.name;
+            button.append(avatar, label);
+            button.addEventListener('click', function () { choose(trainer); });
+            strip.append(button);
+          });
+        }
+
+        function choose(trainer) {
+          chosen = trainer.name;
+          try { localStorage.setItem('horizon-name', trainer.name); } catch (error) {}
+          var input = document.getElementById('mpName');
+          if (input) {
+            input.value = trainer.name;
+            input.dispatchEvent(new Event('change', {bubbles: true}));
+          }
+          paintChars();
+          try {
+            parent.postMessage({type: 'jesse-horizon-character', id: trainer.id}, location.origin);
+          } catch (error) {}
+        }
+
+        function buildChars() {
+          var online = document.querySelector('#titleScreen .title-online');
+          if (!online || online.querySelector('#hzChars') || !trainers.length) return;
+          var label = document.createElement('p');
+          label.className = 'hz-chars-label';
+          label.textContent = 'Play as';
+          var strip = document.createElement('div');
+          strip.id = 'hzChars';
+          online.insertBefore(strip, online.firstChild);
+          online.insertBefore(label, strip);
+          paintChars();
+        }
+
+        function paintHostLabel() {
+          var host = document.getElementById('titleHostBtn');
+          if (host && host.textContent !== 'Open a room') host.textContent = 'Open a room';
+        }
+
+        new MutationObserver(function () {
+          buildChars();
+          paintHostLabel();
+        }).observe(document.body, {childList: true, subtree: true});
+
+        buildChars();
+        paintHostLabel();
+      })();
+    </script>
+  
+    <style id="horizon-tera-style">
+      /* Evolution levels and the Terastallize skill. */
+      .hz-party-lv{display:block;font-size:10px;line-height:1.1;font-weight:700;letter-spacing:.06em;color:#ffd166;padding:0 0 2px}
+      .party-slot .hz-party-lv{margin-top:-1px}
+      .battle-actions{grid-template-columns:1fr 190px}
+      #battleTera{grid-column:1/-1;font-weight:800;letter-spacing:.08em;justify-content:center;min-height:46px;
+        background:linear-gradient(135deg,#4a2a86,#1d5f7c 55%,#8a6a1f);border:1px solid #ffe27a;color:#fff4c2;
+        box-shadow:0 0 14px #ffe27a44,inset 0 1px #ffffff30}
+      #battleTera.hidden{display:none}
+      #battleTera:not(:disabled):hover,#battleTera:not(:disabled):focus-visible{border-color:#fff;box-shadow:0 0 22px #ffe27a99}
+      #battleTera:disabled{opacity:.55}
+      #battleTera.active{background:linear-gradient(135deg,#ffe27a,#2a1f45 82%);border-color:#fff;color:#fff;
+        box-shadow:0 0 22px #ffe27a;opacity:1}
+      #battlePanel.tera-active .battle-field{box-shadow:inset 0 0 90px var(--tera-glow,#ffd16699);border-radius:18px}
+      #battlePanel.tera-active .battle-hud.ally .battle-card{border-color:var(--tera,#ffd166);box-shadow:0 0 22px var(--tera-glow,#ffd16699)}
+      .tera-badge{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;
+        letter-spacing:.08em;color:#1b1026;background:linear-gradient(135deg,var(--tera,#ffd166),#fff8d0)}
+      .tera-burst{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:6;
+        background:radial-gradient(circle at 50% 52%,var(--tera-glow,#ffd166cc),transparent 62%);animation:teraFade .95s ease-out forwards}
+      .tera-burst .tera-gem{font-size:min(22vw,96px);filter:drop-shadow(0 0 18px var(--tera,#ffd166));animation:teraGem .95s ease-out forwards}
+      @keyframes teraFade{from{opacity:.9}to{opacity:0}}
+      @keyframes teraGem{0%{transform:scale(.3) rotate(-25deg);opacity:0}35%{transform:scale(1.25) rotate(8deg);opacity:1}100%{transform:scale(1.7) rotate(25deg);opacity:0}}
+    </style>
+  </body>
+</html>

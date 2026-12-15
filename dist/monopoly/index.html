@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Harbour City — Monopoly board</title>
+    <style>
+        :root {
+            --gold: #f4c46c;
+            --ink: #112338
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: radial-gradient(ellipse at top, #25445d, #07111c 75%);
+            color: #fff;
+            font-family: Arial, Helvetica, sans-serif
+        }
+
+        .app {
+            max-width: 1100px;
+            margin: auto;
+            padding: 20px;
+            position: relative
+        }
+
+        .top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            flex-wrap: wrap
+        }
+
+        h1 {
+            font-size: clamp(23px, 4vw, 42px);
+            margin: 0;
+            color: #f9dc9b;
+            letter-spacing: 3px;
+            text-shadow: 0 3px 8px #000
+        }
+
+        .subtitle {
+            color: #b6cde0;
+            font-size: 13px;
+            margin: 7px 0 18px
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap
+        }
+
+        button {
+            background: linear-gradient(#ffe09c, #cb8d38);
+            border: 1px solid #ffdf9c;
+            border-radius: 8px;
+            padding: 10px 15px;
+            font-weight: 800;
+            color: #182536;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #81531b
+        }
+
+        button:active {
+            transform: translateY(2px)
+        }
+
+        .status {
+            background: #11293a;
+            border: 1px solid #456378;
+            border-radius: 9px;
+            padding: 10px 13px;
+            color: #e2f3ff;
+            font-size: 13px
+        }
+
+        .stage {
+            perspective: 1300px;
+            display: flex;
+            justify-content: center;
+            padding: 25px 10px 50px
+        }
+
+        .board {
+            width: min(88vw, 800px);
+            aspect-ratio: 1;
+            display: grid;
+            grid-template-columns: repeat(11, minmax(0, 1fr));
+            grid-template-rows: repeat(11, minmax(0, 1fr));
+            background: #e9e3ce;
+            border: 11px solid #222a30;
+            box-shadow: 0 28px 15px #0009, 0 35px 60px #000a, inset 0 0 0 3px #d8a657;
+            transform: rotateX(13deg);
+            position: relative;
+            border-radius: 5px
+        }
+
+        .space {
+            position: relative;
+            overflow: hidden;
+            border: 1px solid #3d4649;
+            color: #172534;
+            background: linear-gradient(135deg, #fff9e9, #d9e3db);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2px;
+            gap: 3px
+        }
+
+        .space .bar {
+            height: 18%;
+            width: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: var(--c, #e3ebed);
+            border-bottom: 1px solid #243e49
+        }
+
+        .space .name {
+            font-size: clamp(5px, .9vw, 10px);
+            font-weight: 800;
+            line-height: 1.1;
+            margin-top: 10%
+        }
+
+        .space .price {
+            font-size: clamp(5px, .7vw, 9px);
+            font-weight: 700
+        }
+
+        .space .symbol {
+            font-size: clamp(13px, 2.4vw, 27px)
+        }
+
+        .corner {
+            background: linear-gradient(140deg, #f8e6bc, #d2e2d8)
+        }
+
+        .corner .name {
+            font-size: clamp(8px, 1.15vw, 13px);
+            margin: 0
+        }
+
+        .center {
+            grid-column: 2/11;
+            grid-row: 2/11;
+            position: relative;
+            overflow: hidden;
+            background: radial-gradient(ellipse at 50% 35%, #4388ad, #124666 55%, #102c43);
+            border: 4px solid #d8be7e
+        }
+
+        .water {
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(165deg, transparent 0 22px, #b3e7ef12 23px 25px, transparent 26px 38px)
+        }
+
+        .shore {
+            position: absolute;
+            background: linear-gradient(135deg, #415d57, #203f39);
+            box-shadow: 0 0 0 8px #b9aa86, 0 10px 18px #0008
+        }
+
+        .shore.a {
+            left: -10%;
+            top: -10%;
+            width: 75%;
+            height: 47%;
+            transform: rotate(-18deg);
+            border-radius: 0 0 45% 0
+        }
+
+        .shore.b {
+            right: -15%;
+            bottom: -18%;
+            width: 65%;
+            height: 65%;
+            transform: rotate(-24deg);
+            border-radius: 40% 0 0 0
+        }
+
+        .skyline {
+            position: absolute;
+            display: flex;
+            align-items: end;
+            gap: 5px;
+            height: 31%;
+            left: 9%;
+            top: 8%;
+            filter: drop-shadow(6px 10px 3px #0007)
+        }
+
+        .building {
+            width: clamp(12px, 3vw, 29px);
+            height: var(--h);
+            background: repeating-linear-gradient(90deg, #172d3c 0 5px, #f1cc73 6px 8px, #1c3547 9px 12px);
+            border: 2px solid #7895a3;
+            box-shadow: inset 3px 0 #6c8590
+        }
+
+        .tower {
+            width: 20px;
+            height: 125%;
+            background: linear-gradient(90deg, #879ca7, #e5c789, #5b7484);
+            position: relative
+        }
+
+        .tower:before {
+            content: ' ';
+            position: absolute;
+            top: -9px;
+            left: -11px;
+            width: 38px;
+            height: 12px;
+            border-radius: 50%;
+            background: #edc76b
+        }
+
+        .bridge {
+            position: absolute;
+            left: 35%;
+            top: 33%;
+            width: 66%;
+            height: 15%;
+            border-top: 8px solid #d8ae67;
+            border-bottom: 5px solid #9d7943;
+            transform: rotate(-22deg);
+            border-radius: 50%;
+            box-shadow: 0 8px 0 #0007
+        }
+
+        .bridge:before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(90deg, transparent 0 21px, #dfd0a1 22px 25px)
+        }
+
+        .ship {
+            position: absolute;
+            font-size: clamp(18px, 4vw, 45px);
+            filter: drop-shadow(4px 6px 2px #0008)
+        }
+
+        .ship.one {
+            top: 27%;
+            right: 12%;
+            transform: rotate(-30deg)
+        }
+
+        .ship.two {
+            bottom: 18%;
+            left: 24%;
+            transform: rotate(18deg)
+        }
+
+        .wheel {
+            position: absolute;
+            right: 10%;
+            bottom: 16%;
+            font-size: clamp(30px, 6vw, 65px)
+        }
+
+        .brand {
+            position: absolute;
+            left: 10%;
+            right: 10%;
+            top: 49%;
+            text-align: center;
+            transform: rotate(-7deg);
+            background: linear-gradient(180deg, #102b43, #0b4e70);
+            border: 4px solid #f0c879;
+            box-shadow: 0 6px 0 #0a1c2b, 0 12px 15px #0008;
+            padding: 10px 2px
+        }
+
+        .brand strong {
+            font-size: clamp(19px, 4.7vw, 53px);
+            letter-spacing: 3px;
+            color: #fff4d1;
+            text-shadow: 2px 4px #071624
+        }
+
+        .brand small {
+            display: block;
+            letter-spacing: 4px;
+            color: #b7d7e8;
+            font-size: clamp(7px, 1.3vw, 15px);
+            margin-top: 5px
+        }
+
+        .deck {
+            position: absolute;
+            bottom: 5%;
+            left: 7%;
+            display: flex;
+            gap: 12px
+        }
+
+        .card {
+            padding: 10px;
+            background: #136eab;
+            border: 3px solid white;
+            box-shadow: 3px 6px 8px #0008;
+            font-size: clamp(7px, 1vw, 12px);
+            transform: rotate(-10deg)
+        }
+
+        .card.orange {
+            background: #e68c2e;
+            transform: rotate(10deg)
+        }
+
+        .token {
+            position: absolute;
+            z-index: 5;
+            font-size: clamp(12px, 2vw, 25px);
+            filter: drop-shadow(1px 3px 2px #000);
+            transition: all .4s ease;
+            pointer-events: none
+        }
+
+        .token.second {
+            transform: translate(13px, 12px)
+        }
+
+        .bottom {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            justify-content: center
+        }
+
+        .info {
+            border: 1px solid #456174;
+            border-radius: 10px;
+            padding: 13px;
+            background: #102737;
+            min-width: 220px;
+            flex: 1
+        }
+
+        .info h3 {
+            margin: 0 0 8px;
+            color: #ffd98c
+        }
+
+        .info p {
+            margin: 5px 0;
+            font-size: 13px;
+            color: #cbdde9
+        }
+
+        .dice {
+            font-size: 27px;
+            letter-spacing: 5px
+        }
+
+        .legend {
+            color: #9fb7c8;
+            font-size: 12px;
+            text-align: center;
+            margin-top: 18px
+        }
+
+        @media(max-width:650px) {
+            .app {
+                padding: 10px
+            }
+
+            .stage {
+                padding: 8px 0 25px
+            }
+
+            .board {
+                width: 96vw;
+                border-width: 5px;
+                transform: none
+            }
+
+            .space .bar {
+                height: 14%
+            }
+
+            .space .name {
+                font-size: 5px
+            }
+
+            .space .price {
+                font-size: 5px
+            }
+
+            .skyline {
+                gap: 2px
+            }
+
+            .building {
+                width: 10px
+            }
+
+            .brand {
+                border-width: 2px;
+                padding: 5px
+            }
+
+            .brand strong {
+                letter-spacing: 1px
+            }
+
+            .brand small {
+                letter-spacing: 1px
+            }
+
+            .deck {
+                gap: 4px
+            }
+
+            .card {
+                padding: 4px
+            }
+
+            .corner .name {
+                font-size: 7px
+            }
+        }
+    </style>
+    <style>
+        .showroom {
+            margin: 18px 0;
+            background: #102737;
+            border: 1px solid #527188;
+            border-radius: 15px;
+            padding: 18px
+        }
+
+        .showroom h2 {
+            margin: 0 0 12px;
+            color: #ffda8c
+        }
+
+        .showgrid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 13px
+        }
+
+        .displaypiece {
+            min-height: 180px;
+            border: 1px solid #527188;
+            border-radius: 12px;
+            background: linear-gradient(#386480, #142838);
+            padding: 12px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between
+        }
+
+        .model {
+            height: 110px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            filter: drop-shadow(8px 10px 5px #0008)
+        }
+
+        .housemodel {
+            font-size: 78px;
+            text-shadow: 3px 3px #384a50
+        }
+
+        .hotelmodel {
+            font-size: 80px;
+            text-shadow: 3px 3px #283a4a
+        }
+
+        .displaypiece b {
+            color: #ffe6aa
+        }
+
+        .displaypiece small {
+            color: #b8d1e2
+        }
+
+        .cardface {
+            width: 115px;
+            height: 155px;
+            border-radius: 9px;
+            background: #fdf7e7;
+            color: #182d3b;
+            border: 5px solid white;
+            box-shadow: 6px 8px 0 #071521, 0 0 0 2px #d7bd83;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            padding: 8px;
+            font-size: 12px;
+            transform: rotate(-5deg);
+            text-align: center
+        }
+
+        .cardface strong {
+            font-size: 15px
+        }
+
+        .cardface .stripe {
+            height: 22px;
+            background: #2977ba;
+            margin: -8px -8px 0
+        }
+
+        .cardface.chance {
+            background: #ffe1a4
+        }
+
+        .cardface.chance .stripe {
+            background: #d77a2b
+        }
+
+        .cardface.chest .stripe {
+            background: #167ca0
+        }
+
+        .cardface.cash {
+            background: #c4e6d3
+        }
+
+        .cardface.cash .stripe {
+            background: #3b8d6d
+        }
+
+        .viewcards {
+            cursor: pointer
+        }
+
+        .viewcards:hover {
+            transform: translateY(-3px)
+        }
+
+        .cardpopup {
+            position: fixed;
+            inset: 0;
+            background: #000b;
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px
+        }
+
+        .cardpopup.open {
+            display: flex
+        }
+
+        .popupinner {
+            background: #f9f1da;
+            color: #203447;
+            border: 7px solid #b48c45;
+            border-radius: 14px;
+            max-width: 390px;
+            width: 100%;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 25px 70px #000
+        }
+
+        .popupinner h2 {
+            color: #203447
+        }
+
+        .popupinner button {
+            margin-top: 15px
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #b7cfdf;
+            margin-top: 10px
+        }
+
+        @media(min-width:1120px) {
+            .app:has(.cardpopup.open) .stage {
+                justify-content: flex-start;
+                gap: 18px
+            }
+
+            .app:has(.cardpopup.open) .board {
+                width: min(67vw, 740px);
+                flex: 0 1 auto
+            }
+
+            .cardpopup.open {
+                position: absolute;
+                inset: 150px 20px auto auto;
+                width: 280px;
+                height: auto;
+                padding: 0;
+                background: transparent;
+                display: flex;
+                align-items: flex-start;
+                justify-content: flex-start
+            }
+
+            .popupinner {
+                max-width: none;
+                padding: 20px
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <div class="top">
+            <div>
+                <h1>⚓ HARBOUR CITY</h1>
+                <div class="subtitle">The waterfront property adventure · Jesse Games multiplayer edition</div>
+            </div>
+            <div class="controls"><span class="status" id="turn">🔵 Player 1's turn</span><label class="status">Players
+                    <select id="count">
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                    </select></label><button id="roll">🎲 Roll Dice</button><button id="reset">↺ Reset</button></div>
+        </div>
+        <div class="stage">
+            <div class="board" id="board">
+                <div class="center">
+                    <div class="water"></div>
+                    <div class="shore a"></div>
+                    <div class="shore b"></div>
+                    <div class="skyline">
+                        <div class="building" style="--h:58%"></div>
+                        <div class="building" style="--h:83%"></div>
+                        <div class="building" style="--h:64%"></div>
+                        <div class="tower"></div>
+                        <div class="building" style="--h:95%"></div>
+                        <div class="building" style="--h:72%"></div>
+                        <div class="building" style="--h:49%"></div>
+                    </div>
+                    <div class="bridge"></div>
+                    <div class="ship one">🛳️</div>
+                    <div class="ship two">⛵</div>
+                    <div class="wheel">🎡</div>
+                    <div class="brand"><strong>HARBOUR CITY</strong><small>BUY • BUILD • RULE THE WATERFRONT</small>
+                    </div>
+                    <div class="deck">
+                        <div class="card">⚓<br>COMMUNITY<br>CHEST</div>
+                        <div class="card orange">?<br>CHANCE</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="bottom">
+            <div class="info">
+                <h3>🎲 Dice</h3>
+                <div class="dice" id="dice">⚀ ⚀</div>
+                <p id="message">Roll the dice to explore Harbour City.</p>
+            </div>
+            <div class="info">
+                <h3>Players</h3>
+                <p id="p1">🔵 Player 1 · $1,500 · GO</p>
+                <p id="p2">🔴 Player 2 · $1,500 · GO</p>
+                <p id="p3" hidden>🟢 Player 3 · $1,500 · GO</p>
+            </div>
+            <div class="info">
+                <h3>Property</h3>
+                <p id="property">Land on a property to see its price.</p><button id="buy" disabled>Buy Property</button>
+                <button id="upgrade" disabled>Build House / Hotel</button>
+                <p id="buildings"></p>
+            </div>
+        </div>
+        <div class="cardpopup" id="cardpopup">
+            <div class="popupinner">
+                <h2 id="pophead">Card</h2>
+                <p id="poptext"></p><button id="closepop">Collect / Pay &amp; Continue</button>
+            </div>
+        </div>
+        <p class="legend">Original Harbour City artwork and naming • 40 spaces • 2–8 players • multiplayer or Island Bot</p>
+    </div>
+    <script type="module" src="./bridge.js"></script>
+</body>
+
+</html>

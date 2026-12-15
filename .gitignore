@@ -1,0 +1,8 @@
+node_modules/
+.freebuff/
+.cloud-attachments/
+*.log
+shots-*.png
+*.tmp
+.env
+.env.*

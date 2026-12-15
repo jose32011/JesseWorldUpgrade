@@ -1,0 +1,29 @@
+.battle-field .horizon-move-effects{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none}
+.battle-field .battle-hud{z-index:3}
+.horizon-move-effects svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.horizon-move-effects .move-bolt{fill:none;stroke:#ffe85b;stroke-width:11;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 7px #fff3a4) drop-shadow(0 0 16px #ffcf27);stroke-dasharray:1;stroke-dashoffset:0;animation:move-bolt .62s ease-out both}
+.horizon-move-effects .move-bolt-core{fill:none;stroke:#fffde8;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px white);animation:move-bolt .62s ease-out both}
+.horizon-move-effects .move-projectile{position:absolute;left:var(--from-x);top:var(--from-y);width:clamp(28px,6vw,58px);height:clamp(28px,6vw,58px);border:2px solid #ffffffc9;border-radius:50%;opacity:0;transform:translate(-50%,-50%) scale(.5);box-shadow:0 0 14px var(--fx-glow),0 0 30px var(--fx-glow);background:radial-gradient(circle at 34% 30%,#fff 0 8%,var(--fx-light) 18%,var(--fx-color) 60%,var(--fx-dark) 100%);animation:move-projectile .68s cubic-bezier(.2,.72,.28,1) both}
+.horizon-move-effects .move-projectile:after{content:'';position:absolute;inset:22%;border:2px solid #ffffffb8;border-radius:50%;transform:rotate(35deg) scaleX(.55)}
+.horizon-move-effects .move-hit{position:absolute;left:var(--to-x);top:var(--to-y);width:clamp(46px,10vw,94px);aspect-ratio:1;border:3px solid var(--fx-light);border-radius:50%;opacity:0;transform:translate(-50%,-50%) scale(.3);box-shadow:0 0 18px var(--fx-glow),inset 0 0 15px var(--fx-glow);animation:move-hit .48s ease-out .48s both}
+.horizon-move-effects .move-hit:before,.horizon-move-effects .move-hit:after{content:'';position:absolute;inset:18%;border:2px solid var(--fx-light);border-radius:50%;transform:rotate(45deg) scaleX(.6)}
+.horizon-move-effects .move-hit:after{transform:rotate(-45deg) scaleX(.6)}
+.horizon-move-effects[data-type=fire]{--fx-color:#ff572f;--fx-light:#fff5a8;--fx-dark:#b61714;--fx-glow:#ff4c1c}
+.horizon-move-effects[data-type=water]{--fx-color:#22aaff;--fx-light:#d7f7ff;--fx-dark:#0952c8;--fx-glow:#30baff}
+.horizon-move-effects[data-type=grass]{--fx-color:#49d85c;--fx-light:#d9ff99;--fx-dark:#148438;--fx-glow:#53ee67}
+.horizon-move-effects[data-type=ice]{--fx-color:#8aefff;--fx-light:#fff;--fx-dark:#358ee5;--fx-glow:#80e7ff}
+.horizon-move-effects[data-type=psychic]{--fx-color:#d25bff;--fx-light:#ffe0ff;--fx-dark:#7225d1;--fx-glow:#dc58ff}
+.horizon-move-effects[data-type=fighting]{--fx-color:#ff9b38;--fx-light:#fff2b0;--fx-dark:#c73b20;--fx-glow:#ff7d32}
+.horizon-move-effects[data-type=poison]{--fx-color:#ce54eb;--fx-light:#f5c2ff;--fx-dark:#70228c;--fx-glow:#dc52f4}
+.horizon-move-effects[data-type=ground],.horizon-move-effects[data-type=rock]{--fx-color:#c49b58;--fx-light:#ffedaf;--fx-dark:#76502b;--fx-glow:#d6a652}
+.horizon-move-effects[data-type=flying]{--fx-color:#b7d8ff;--fx-light:#fff;--fx-dark:#6295e7;--fx-glow:#9ac8ff}
+.horizon-move-effects[data-type=bug]{--fx-color:#a6d83d;--fx-light:#f1ff9b;--fx-dark:#497c20;--fx-glow:#a0db3d}
+.horizon-move-effects[data-type=ghost],.horizon-move-effects[data-type=dark]{--fx-color:#9c76ff;--fx-light:#e4d7ff;--fx-dark:#36205f;--fx-glow:#9065ff}
+.horizon-move-effects[data-type=dragon]{--fx-color:#8759ff;--fx-light:#e5d7ff;--fx-dark:#36219c;--fx-glow:#835cff}
+.horizon-move-effects[data-type=steel]{--fx-color:#a9c5d8;--fx-light:#fff;--fx-dark:#587080;--fx-glow:#99d9ee}
+.horizon-move-effects[data-type=normal]{--fx-color:#e4d7ae;--fx-light:#fff9de;--fx-dark:#9b8662;--fx-glow:#ffe8a0}
+.horizon-move-effects[data-type=electric]{--fx-color:#ffe34d;--fx-light:#fffde5;--fx-dark:#ff9b16;--fx-glow:#ffdf36}
+@keyframes move-projectile{0%{left:var(--from-x);top:var(--from-y);opacity:0;transform:translate(-50%,-50%) scale(.45)}15%{opacity:1}78%{opacity:1}100%{left:var(--to-x);top:var(--to-y);opacity:0;transform:translate(-50%,-50%) scale(1.45)}}
+@keyframes move-hit{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}24%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.45)}}
+@keyframes move-bolt{0%{opacity:0;stroke-dasharray:0 1;stroke-dashoffset:0}12%{opacity:1}42%{stroke-dasharray:1 0}72%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.horizon-move-effects *{animation-duration:.25s!important;animation-delay:0s!important}}

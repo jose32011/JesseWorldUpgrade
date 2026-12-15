@@ -1,0 +1,37 @@
+const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
+
+const icons = {
+  home: svg('<path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/>'),
+  trainer: svg('<circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-5.6 7-5.6s7 2 7 5.6"/>'),
+  plus: svg('<path d="M12 5v14"/><path d="M5 12h14"/>'),
+  solo: svg('<path d="M12 3v18"/><path d="M12 4h7l-2.4 3 2.4 3h-7"/>'),
+  online: svg('<circle cx="9" cy="8.5" r="3"/><circle cx="17.5" cy="9.5" r="2.2"/><path d="M3.5 19.5c0-3 2.6-4.8 5.5-4.8s5.5 1.8 5.5 4.8"/><path d="M15.5 19.5c0-2.2 1.4-3.6 3.3-3.6s3.2 1.4 3.2 3.6"/>'),
+  arrow: svg('<path d="M5 12h13"/><path d="m13 6 6 6-6 6"/>'),
+  refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/>'),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/>'),
+  trash: svg('<path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/>'),
+  play: svg('<path d="M8 5.5v13l11-6.5z"/>'),
+  check: svg('<path d="m5 12.5 4.5 4.5L19 7"/>'),
+  close: svg('<path d="M6 6l12 12"/><path d="M18 6 6 18"/>'),
+  flame: svg('<path d="M12 3c3 4 6 5.6 6 9.5A6 6 0 0 1 6 12.5C6 8.6 9 7 12 3Z"/>'),
+  drop: svg('<path d="M12 3c3.5 4.5 6 7.4 6 10.4a6 6 0 0 1-12 0C6 10.4 8.5 7.5 12 3Z"/>'),
+  leaf: svg('<path d="M5 19c9 1 14-4 14-14-9 0-14 5-14 14Z"/><path d="M5 19 15 9"/>'),
+  bolt: svg('<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>'),
+  dice: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="8.5" cy="15.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/>'),
+  crown: svg('<path d="M3 8l4 3 5-6 5 6 4-3-2 11H5z"/><path d="M5 19h14"/>'),
+  city: svg('<path d="M3 20V10l6-3v13"/><path d="M9 20V6l6 3v11"/><path d="M15 20V12l6 2v6"/><path d="M2 20h20"/>'),
+  ladder: svg('<path d="M7 3v18"/><path d="M17 3v18"/><path d="M7 7h10"/><path d="M7 12h10"/><path d="M7 17h10"/>'),
+  cards: svg('<rect x="7" y="4" width="10" height="14" rx="2"/><rect x="3" y="7" width="10" height="13" rx="2" transform="rotate(-12 8 13)"/>'),
+  duel: svg('<path d="M4 20 15 9"/><path d="M14 4l6 6-2 2-6-6z"/><path d="M5 14l5 5"/><path d="M13 20l7-7"/>'),
+  monster: svg('<circle cx="12" cy="12" r="8"/><circle cx="9" cy="10.5" r="1.3"/><circle cx="15" cy="10.5" r="1.3"/><path d="M8 15c1.4 1.6 6.6 1.6 8 0"/>'),
+  mech: svg('<rect x="6" y="6" width="12" height="10" rx="2"/><path d="M9 16v4"/><path d="M15 16v4"/><path d="M2 10v3"/><path d="M22 10v3"/><circle cx="9.5" cy="11" r="1"/><circle cx="14.5" cy="11" r="1"/>'),
+  robot: svg('<path d="M12 3v3"/><rect x="5" y="6" width="14" height="12" rx="3"/><circle cx="9.5" cy="11" r="1.2"/><circle cx="14.5" cy="11" r="1.2"/><path d="M9.5 15h5"/>'),
+  car: svg('<path d="M3 15l2-5h14l2 5"/><rect x="2" y="14" width="20" height="4" rx="2"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>'),
+  lantern: svg('<path d="M9 4h6"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 7V4"/><path d="M7 21h10"/><path d="M12 12v3"/>'),
+  craft: svg('<path d="M12 3 21 8v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>'),
+  world: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.4 3 14.6 0 18"/><path d="M12 3c-3 3.4-3 14.6 0 18"/>'),
+  ship: svg('<path d="M3 17c2 2 4 2 6 0s4-2 6 0 4 2 6 0"/><path d="M5 13 12 4l7 9"/><path d="M12 4v9"/>'),
+  book: svg('<path d="M4 5c3-1.4 5.4-1.4 8 0 2.6-1.4 5-1.4 8 0v14c-3-1.4-5.4-1.4-8 0-2.6-1.4-5-1.4-8 0z"/><path d="M12 5v14"/>'),
+};
+
+export default icons;
