@@ -141,11 +141,17 @@ body::before {
 body[data-screen="chess"] .app-shell::before,
 body[data-screen="uno"] .app-shell::before,
 body[data-screen="snakes"] .app-shell::before,
+body[data-screen="yugioh"] .app-shell::before,
+body[data-screen="monopoly"] .app-shell::before,
+body[data-screen="racing"] .app-shell::before,
 body[data-screen="horizon"] .app-shell::before,
 body[data-screen="jesseworld"] .app-shell::before,
 body[data-screen="chess"] .app-shell::after,
 body[data-screen="uno"] .app-shell::after,
 body[data-screen="snakes"] .app-shell::after,
+body[data-screen="yugioh"] .app-shell::after,
+body[data-screen="monopoly"] .app-shell::after,
+body[data-screen="racing"] .app-shell::after,
 body[data-screen="horizon"] .app-shell::after,
 body[data-screen="jesseworld"] .app-shell::after { display: none; }
 
