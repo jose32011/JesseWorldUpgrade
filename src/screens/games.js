@@ -157,14 +157,14 @@ export default function gamesScreen(ctx) {
         if (game.id === 'horizon') {
           const chosen = horizonCharacter(horizonCharId);
           zone.innerHTML = `
-            ${stepHead('Select character', 'Pick the Pokémon Horizon trainer you play as.')}
+            ${stepHead('Select character', 'Pick the Pokémon Horizon trainer you play as. Every trainer starts with Sprigatito.')}
             <div class="player-list">
               ${HORIZON_CHARACTERS.map(character => `
                 <button class="player-pick" type="button" data-horizon="${character.id}" aria-pressed="${character.id === chosen.id}">
                   <span class="player-pick-face" aria-hidden="true">${ctx.esc(character.name.trim().charAt(0).toUpperCase())}</span>
                   <span class="player-pick-text">
                     <b>${ctx.esc(character.name)}</b>
-                    <small>${ctx.esc(character.role)}</small>
+                    <small>${ctx.esc(character.role)} · Sprigatito</small>
                   </span>
                   <span class="go">${icons.arrow}</span>
                 </button>`).join('')}

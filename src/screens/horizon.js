@@ -55,7 +55,7 @@ export default function horizonScreen(ctx) {
   // The version keeps a browser from reusing an older copy of the game files.
   const params = new URLSearchParams({
     name: character.name,
-    v: '16',
+    v: '17',
     character: character.id,
     play,
     autostart: '1',

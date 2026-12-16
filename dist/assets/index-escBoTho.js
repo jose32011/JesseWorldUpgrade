@@ -4020,14 +4020,14 @@ void main() {
             <div class="step-nav">
               <button class="btn ghost" type="button" id="back">${Fe.arrow} Back</button>
             </div>`,p.querySelector("#back").addEventListener("click",()=>{r=1,y()});return}if(I.id==="horizon"){const x=eh(s);p.innerHTML=`
-            ${g("Select character","Pick the Pokémon Horizon trainer you play as.")}
+            ${g("Select character","Pick the Pokémon Horizon trainer you play as. Every trainer starts with Sprigatito.")}
             <div class="player-list">
               ${ka.map(B=>`
                 <button class="player-pick" type="button" data-horizon="${B.id}" aria-pressed="${B.id===x.id}">
                   <span class="player-pick-face" aria-hidden="true">${i.esc(B.name.trim().charAt(0).toUpperCase())}</span>
                   <span class="player-pick-text">
                     <b>${i.esc(B.name)}</b>
-                    <small>${i.esc(B.role)}</small>
+                    <small>${i.esc(B.role)} · Sprigatito</small>
                   </span>
                   <span class="go">${Fe.arrow}</span>
                 </button>`).join("")}
@@ -4669,7 +4669,7 @@ void main(){
           <p style="margin:0 0 12px">The game starts after character creation.</p>
           <button class="btn primary" type="button" data-route="create">${Fe.plus} Create a trainer</button>
           <button class="btn ghost" type="button" data-route="games" style="margin-left:8px">${Fe.dice} Games</button>
-        </div>`,mount(){}};let t=null;try{t=JSON.parse(localStorage.getItem(CE)||"null")}catch{t=null}const n=ci(),s=n?.gameId==="horizon"?n.mode:null,r=Fr(zp().id),o=t&&Object.hasOwn(rs,t.mode)?t.mode:null,a=s||(o?"solo":"online"),l=o?rs[o]:null,c=typeof t?.worldName=="string"&&t.worldName.trim()?t.worldName.trim():"Horizon islands";let u="";try{u=(localStorage.getItem("horizon-room")||"").replace(/[^a-z0-9-]/gi,"").toLowerCase().slice(0,24)}catch{}const h=new URLSearchParams({name:r.name,v:"16",character:r.id,play:a,autostart:"1",world:c});u&&h.set("room",u),o&&h.set("mode",o),a==="solo"&&h.set("mp","off");const d=`/horizon/index.html?${h.toString()}`;return{html:`
+        </div>`,mount(){}};let t=null;try{t=JSON.parse(localStorage.getItem(CE)||"null")}catch{t=null}const n=ci(),s=n?.gameId==="horizon"?n.mode:null,r=Fr(zp().id),o=t&&Object.hasOwn(rs,t.mode)?t.mode:null,a=s||(o?"solo":"online"),l=o?rs[o]:null,c=typeof t?.worldName=="string"&&t.worldName.trim()?t.worldName.trim():"Horizon islands";let u="";try{u=(localStorage.getItem("horizon-room")||"").replace(/[^a-z0-9-]/gi,"").toLowerCase().slice(0,24)}catch{}const h=new URLSearchParams({name:r.name,v:"17",character:r.id,play:a,autostart:"1",world:c});u&&h.set("room",u),o&&h.set("mode",o),a==="solo"&&h.set("mp","off");const d=`/horizon/index.html?${h.toString()}`;return{html:`
       <div class="hz-shell">
         <header class="hz-bar">
           <span class="ball small" aria-hidden="true"></span>
