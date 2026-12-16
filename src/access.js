@@ -7,6 +7,31 @@ export function isAccessBlocked(status) {
 }
 
 export function showAccessDenied() {
-  if (location.pathname === '/access-denied') return;
+  if (location.pathname === '/access-denied' || location.hash === '#/access-denied') return;
   location.replace('/access-denied');
+}
+
+// While access is restricted, ask the game server again every few seconds.
+// As soon as the administrator allows this network, reload into the lobby.
+export function watchAccessRestored(onRestored = () => location.replace('/')) {
+  let stopped = false;
+  let timer = null;
+  async function check() {
+    if (stopped) return;
+    try {
+      const response = await fetch('/api/games', {cache: 'no-store'});
+      if (!stopped && response.status !== 403) {
+        stopped = true;
+        clearTimeout(timer);
+        onRestored();
+        return;
+      }
+    } catch {}
+    if (!stopped) timer = setTimeout(check, 3000);
+  }
+  check();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
 }

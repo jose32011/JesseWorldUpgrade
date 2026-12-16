@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import {createPlayerAvatar} from './avatar/player-avatar.js';
 import {PIECE_HEIGHTS} from './layout.js';
 import {marbleTexture} from './textures.js';
+import {liteMaterialFrom} from '../mobile-graphics.js';
 
 export class ChessPieceLibrary {
- constructor(){
+ constructor(lite=false){
+  // Phones use plain lit materials: the same carved look, much cheaper to draw.
+  const mat=options=>lite?liteMaterialFrom(options):new THREE.MeshStandardMaterial(options);
   // Carved stone look: pale marble for white, dark polished marble for black.
   this.marbleWhite=marbleTexture({base:'#f8f1e2',vein:'#d5c6aa',shade:'#b8a688',size:128});
   this.marbleBlack=marbleTexture({base:'#202730',vein:'#4d5866',shade:'#0b0f14',size:128});
-  this.materials={w:new THREE.MeshStandardMaterial({map:this.marbleWhite,roughness:.3,metalness:.06}),b:new THREE.MeshStandardMaterial({map:this.marbleBlack,roughness:.26,metalness:.3}),teal:new THREE.MeshStandardMaterial({color:0x329b9b,roughness:.65}),silver:new THREE.MeshStandardMaterial({color:0xc5dce3,roughness:.3,metalness:.65}),red:new THREE.MeshStandardMaterial({color:0xa92d43,roughness:.65}),gold:new THREE.MeshStandardMaterial({color:0xd7aa55,roughness:.3,metalness:.65}),amber:new THREE.MeshStandardMaterial({color:0xffad35,roughness:.34,metalness:.32,emissive:0x482400,emissiveIntensity:.22}),eye:new THREE.MeshStandardMaterial({color:0x151a1b,roughness:.2})};
+  this.materials={w:mat({map:this.marbleWhite,roughness:.3,metalness:.06}),b:mat({map:this.marbleBlack,roughness:.26,metalness:.3}),teal:mat({color:0x329b9b,roughness:.65}),silver:mat({color:0xc5dce3,roughness:.3,metalness:.65}),red:mat({color:0xa92d43,roughness:.65}),gold:mat({color:0xd7aa55,roughness:.3,metalness:.65}),amber:mat({color:0xffad35,roughness:.34,metalness:.32,emissive:0x482400,emissiveIntensity:.22}),eye:mat({color:0x151a1b,roughness:.2})};
   // Soft round contact shadow so the carved pieces sit on the squares.
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;
   const shadowCtx=shadowCanvas.getContext('2d'),shadowGradient=shadowCtx.createRadialGradient(32,32,2,32,32,31);
@@ -114,8 +117,8 @@ export class ChessPieceLibrary {
   const root=clone(this.templates.get(color+type));root.userData={limbs:[]};
   for(let i=0;i<4;i++)root.userData.limbs.push(root.getObjectByName(`chess-limb-${i}`));
   root.userData.weapon=root.getObjectByName('Chess weapon');
-  root.userData.attackArm=root.getObjectByName(type==='n'?'rider-limb-3':'chess-limb-3');
-  root.userData.attackArmRest=root.userData.attackArm.rotation.x;
+  root.userData.attackArm=root.getObjectByName(type==='n'?'rider-limb-3':'chess-limb-3')||root.userData.limbs[3]||null;
+  root.userData.attackArmRest=root.userData.attackArm?root.userData.attackArm.rotation.x:0;
   root.userData.facing=color==='w'?0:Math.PI;
   root.rotation.set(0,root.userData.facing,0);
   const shadow=new THREE.Mesh(this.shadowGeometry,this.shadowMaterial);shadow.name='contact-shadow';shadow.rotation.x=-Math.PI/2;shadow.position.y=.06;shadow.renderOrder=1;root.add(shadow);

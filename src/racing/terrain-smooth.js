@@ -25,10 +25,14 @@ function surfaces(diffUrl,normalUrl){
  return caches.get(key);
 }
 
-function materialFor(diffUrl,normalUrl,{repeat=7,normalScale=.8,roughness=1,color=null}={}){
+function materialFor(diffUrl,normalUrl,{repeat=7,normalScale=.8,roughness=1,color=null,lite=false}={}){
  const {map,normalMap}=surfaces(diffUrl,normalUrl);
- const material=new THREE.MeshStandardMaterial({map,normalMap,roughness,metalness:0,vertexColors:true});
- material.normalScale.set(normalScale,normalScale);
+ // Phones skip the normal map and PBR light maths: the photo ground still reads
+ // the same, with a much smaller shader.
+ const material=lite
+  ? new THREE.MeshLambertMaterial({map,vertexColors:true})
+  : new THREE.MeshStandardMaterial({map,normalMap,roughness,metalness:0,vertexColors:true});
+ if(!lite)material.normalScale.set(normalScale,normalScale);
  if(color!==null)material.color.set(color);
  return material;
 }
@@ -47,7 +51,7 @@ function bandFor(theme,heightValue,slope,radius){
  return 3;
 }
 
-export function createSmoothRaceTerrain(scene,height,{theme='mountain',step=4,extent=380,offset=74}={}){
+export function createSmoothRaceTerrain(scene,height,{theme='mountain',step=4,extent=380,offset=74,lite=false}={}){
  const nodes=Math.round(2*extent/step)+1,edges=nodes-1,ground=new Float32Array(nodes*nodes),exists=new Uint8Array(nodes*nodes);
  for(let j=0;j<nodes;j++)for(let i=0;i<nodes;i++){
   const value=height(-extent+i*step,-extent+j*step),index=i+j*nodes;
@@ -82,10 +86,10 @@ export function createSmoothRaceTerrain(scene,height,{theme='mountain',step=4,ex
  // The photo grass is olive, so tint it green; the rock and sand get a little
   // warmth so the island reads as one place instead of three textures.
   const materials=[
-  materialFor(grassDiffUrl,grassNormalUrl,{normalScale:.55,color:0x98e8b2}),
-  materialFor(rockDiffUrl,rockNormalUrl,{normalScale:1,roughness:.92,color:0xc9c2b4}),
-  materialFor(sandDiffUrl,sandNormalUrl,{normalScale:.4,color:0xe8dcbc}),
-  materialFor(sandDiffUrl,sandNormalUrl,{normalScale:.35,roughness:.88,color:0xf2f6fb}),
+  materialFor(grassDiffUrl,grassNormalUrl,{normalScale:.55,color:0x98e8b2,lite}),
+  materialFor(rockDiffUrl,rockNormalUrl,{normalScale:1,roughness:.92,color:0xc9c2b4,lite}),
+  materialFor(sandDiffUrl,sandNormalUrl,{normalScale:.4,color:0xe8dcbc,lite}),
+  materialFor(sandDiffUrl,sandNormalUrl,{normalScale:.35,roughness:.88,color:0xf2f6fb,lite}),
  ];
  ranges.forEach((range,index)=>{if(range.count)geometry.addGroup(range.start,range.count,index);});
  const mesh=new THREE.Mesh(geometry,materials);
@@ -122,8 +126,10 @@ export function createSmoothRaceTerrain(scene,height,{theme='mountain',step=4,ex
  skirtGeometry.setIndex(skirtIndices);
  skirtGeometry.computeVertexNormals();
  // The border zigzags between two wall directions, so draw both sides.
- const cliffMaterial=new THREE.MeshStandardMaterial({map:materials[1].map,normalMap:materials[1].normalMap,roughness:.95,metalness:0,color:0xa79c8b,side:THREE.DoubleSide});
- cliffMaterial.normalScale.set(1,1);
+ const cliffMaterial=lite
+  ? new THREE.MeshLambertMaterial({map:materials[1].map,color:0xa79c8b,side:THREE.DoubleSide})
+  : new THREE.MeshStandardMaterial({map:materials[1].map,normalMap:materials[1].normalMap,roughness:.95,metalness:0,color:0xa79c8b,side:THREE.DoubleSide});
+ if(!lite)cliffMaterial.normalScale.set(1,1);
  const cliff=new THREE.Mesh(skirtGeometry,cliffMaterial);
  cliff.name='Race cliff skirt';
  scene.add(cliff);

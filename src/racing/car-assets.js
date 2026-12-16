@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {RACE_CARS} from './tracks.js';
 import {capTextureSize} from './texture-cap.js';
+import {simplifyMaterials} from '../mobile-graphics.js';
 
 // Downloaded CC0 car bodies (public/models/racing/cars). Each file is one mesh
 // with a baked livery, so the model keeps its own paint, glass and wheels.
@@ -51,12 +52,14 @@ function createTemplate(gltf,config,type,maxTexture=0){
 
 // Resolves with the downloaded bodies keyed by race car id. The caller keeps
 // the built-in cars until this finishes, so the track is never empty.
-export async function buildRaceCarLibrary(types=RACE_CARS,maxTexture=0){
+export async function buildRaceCarLibrary(types=RACE_CARS,maxTexture=0,lite=false){
  const library=new Map();
  await Promise.all(types.map(async type=>{
   const config=BODIES[type.id];
   if(!config)return;
-  library.set(type.id,createTemplate(await loadFile(config.file),config,type,maxTexture));
+  const model=createTemplate(await loadFile(config.file),config,type,maxTexture);
+  if(lite)simplifyMaterials(model);
+  library.set(type.id,model);
  }));
  return library;
 }

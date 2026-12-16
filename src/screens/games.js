@@ -4,17 +4,21 @@ import {setWorldLaunch} from '../world-launch.js';
 import {initials} from '../profile-data.js';
 import {flowSteps} from '../steps.js';
 import {createLobby} from '../multiplayer.js';
+import {HORIZON_CHARACTERS, horizonCharacter, readHorizonCharacter, saveHorizonCharacter} from '../horizon-characters.js';
 
 // The game menu is the multiplayer entry flow:
-//   1. Select player  2. Select game  3. Host a table or select an open game to join.
+//   1. Select game  2. Select character  3. Host a table or select an open game to join.
+// Pokémon Horizon uses the same flow. Its character step lists Horizon trainers.
 const OWN_SCREENS = ['chess', 'uno', 'snakes', 'monopoly', 'yugioh', 'racing', 'horizon'];
 const SHARED_WORLD = ['jesse-craft', 'mechfall'];
 const MAX_SEATS = {uno: 2, snakes: 2, yugioh: 2, monopoly: 8};
+const DEFAULT_LOOK = {avatar: 'charcoal', avatarHair: 'curly', avatarCap: 'none', outfitTop: '#ffffff', outfitBottom: '#ffffff'};
 
 export default function gamesScreen(ctx) {
   const choice = readChoice();
   let selectedId = choice?.gameId || null;
   let playerId = ctx.active()?.id || null;
+  let horizonCharId = readHorizonCharacter().id;
   let step = 1;
   let alive = true;
   let lobby = null;
@@ -40,7 +44,7 @@ export default function gamesScreen(ctx) {
       <header class="screen-head">
         <span class="kicker">${icons.dice} Game menu</span>
         <h1>Multiplayer games</h1>
-        <p class="lead">${ctx.active() ? `You are playing as ${ctx.esc(ctx.active().name)}. All games are multiplayer. Three steps: select player, select game, then host or join.` : 'Create a trainer first. Then select player, select game, and host or join.'}</p>
+        <p class="lead">${ctx.active() ? `You are playing as ${ctx.esc(ctx.active().name)}. All games are multiplayer. Three steps: select game, select your character, then host or join.` : 'Create a trainer first. Then pick a game, select your character, and host or join.'}</p>
       </header>
 
       <div id="wizard">
@@ -54,7 +58,7 @@ export default function gamesScreen(ctx) {
       const zone = root.querySelector('#step-zone');
 
       function paintFlow() {
-        flow.innerHTML = ctx.trainers().length ? flowSteps(step === 1 ? 'player' : step === 2 ? 'game' : 'hostjoin') : '';
+        flow.innerHTML = flowSteps(step === 1 ? 'game' : step === 2 ? 'player' : 'hostjoin');
       }
 
       function stepHead(title, sub) {
@@ -72,10 +76,10 @@ export default function gamesScreen(ctx) {
         current?.disconnect();
       }
 
-      function startLobby(trainer) {
+      function startLobby(hostTrainer) {
         if (lobby) return;
         lobby = createLobby({onChange: onLobby});
-        lobby.connect(trainer);
+        lobby.connect(hostTrainer);
       }
 
       function onLobby(state) {
@@ -90,59 +94,11 @@ export default function gamesScreen(ctx) {
         paintJoin(state);
       }
 
-      // ---- Step 1: select player ----
-
-      function renderPlayers() {
-        const trainers = ctx.trainers();
-        if (!trainers.length) {
-          zone.innerHTML = `
-            ${stepHead('Select player', 'Create a trainer to start.')}
-            <div class="empty-state">
-              <p style="margin:0 0 12px">Create a trainer before you choose a game.</p>
-              <button class="btn primary" type="button" data-route="create">${icons.plus} Create a trainer</button>
-            </div>`;
-          return;
-        }
-        if (!trainers.some(trainer => trainer.id === playerId)) playerId = ctx.active()?.id || trainers[0].id;
-        zone.innerHTML = `
-          ${stepHead('Select player', 'Pick the trainer you play as.')}
-          <div class="player-list">
-            ${trainers.map(trainer => `
-              <button class="player-pick" type="button" data-player="${trainer.id}" aria-pressed="${trainer.id === playerId}">
-                <span class="player-pick-face" aria-hidden="true">${ctx.esc(initials(trainer.name))}</span>
-                <span class="player-pick-text">
-                  <b>${ctx.esc(trainer.name)}</b>
-                  <small>${ctx.esc(lookOf(trainer))} · Lv ${trainer.level || 1}</small>
-                </span>
-                <span class="go">${icons.arrow}</span>
-              </button>`).join('')}
-          </div>
-          <div class="step-nav">
-            <button class="btn ghost" type="button" data-route="create">${icons.plus} New trainer</button>
-          </div>`;
-        zone.querySelectorAll('button[data-player]').forEach(button => {
-          button.addEventListener('click', () => {
-            playerId = button.dataset.player;
-            ctx.setActiveTrainer(playerId);
-            ctx.syncChrome();
-            step = 2;
-            paint();
-          });
-        });
-      }
-
-      // ---- Step 2: select game ----
+      // ---- Step 1: select game ----
 
       function renderGames() {
-        const trainer = ctx.trainers().find(item => item.id === playerId) || ctx.active();
-        if (!trainer) {
-          step = 1;
-          paint();
-          return;
-        }
-        playerId = trainer.id;
         zone.innerHTML = `
-          ${stepHead('Select game', `Playing as ${trainer.name}. Pick a game to host or join.`)}
+          ${stepHead('Select game', 'Pick the game you want to host or join.')}
           <div id="game-groups">
             ${GAME_GROUPS.map(group => `
               <section class="game-group">
@@ -151,7 +107,7 @@ export default function gamesScreen(ctx) {
               </section>`).join('')}
           </div>
           <div class="step-nav">
-            <button class="btn ghost" type="button" id="back">${icons.arrow} Back</button>
+            <button class="btn ghost" type="button" data-route="create">${icons.plus} New trainer</button>
           </div>`;
 
         const groups = zone.querySelector('#game-groups');
@@ -164,8 +120,99 @@ export default function gamesScreen(ctx) {
           const picked = event.target.closest('button[data-game]');
           if (!picked) return;
           selectedId = picked.dataset.game;
-          step = 3;
+          step = 2;
           paint();
+        });
+      }
+
+      // ---- Step 2: select character ----
+
+      function renderPlayers() {
+        const game = gameById(selectedId);
+        if (!game) {
+          step = 1;
+          paint();
+          return;
+        }
+
+        // Character creation comes first for every game, Horizon included.
+        const trainers = ctx.trainers();
+        if (!trainers.length) {
+          zone.innerHTML = `
+            ${stepHead('Select player', 'Create a trainer to start.')}
+            <div class="empty-state">
+              <p style="margin:0 0 12px">Create a trainer before you play ${ctx.esc(game.name)}.</p>
+              <button class="btn primary" type="button" data-route="create">${icons.plus} Create a trainer</button>
+            </div>
+            <div class="step-nav">
+              <button class="btn ghost" type="button" id="back">${icons.arrow} Back</button>
+            </div>`;
+          zone.querySelector('#back').addEventListener('click', () => {
+            step = 1;
+            paint();
+          });
+          return;
+        }
+
+        if (game.id === 'horizon') {
+          const chosen = horizonCharacter(horizonCharId);
+          zone.innerHTML = `
+            ${stepHead('Select character', 'Pick the Pokémon Horizon trainer you play as.')}
+            <div class="player-list">
+              ${HORIZON_CHARACTERS.map(character => `
+                <button class="player-pick" type="button" data-horizon="${character.id}" aria-pressed="${character.id === chosen.id}">
+                  <span class="player-pick-face" aria-hidden="true">${ctx.esc(character.name.trim().charAt(0).toUpperCase())}</span>
+                  <span class="player-pick-text">
+                    <b>${ctx.esc(character.name)}</b>
+                    <small>${ctx.esc(character.role)}</small>
+                  </span>
+                  <span class="go">${icons.arrow}</span>
+                </button>`).join('')}
+            </div>
+            <div class="step-nav">
+              <button class="btn ghost" type="button" id="back">${icons.arrow} Back</button>
+            </div>`;
+          zone.querySelectorAll('button[data-horizon]').forEach(button => {
+            button.addEventListener('click', () => {
+              horizonCharId = button.dataset.horizon;
+              saveHorizonCharacter(horizonCharId);
+              step = 3;
+              paint();
+            });
+          });
+          zone.querySelector('#back').addEventListener('click', () => {
+            step = 1;
+            paint();
+          });
+          return;
+        }
+
+        if (!trainers.some(trainer => trainer.id === playerId)) playerId = ctx.active()?.id || trainers[0].id;
+        zone.innerHTML = `
+          ${stepHead('Select player', `Pick the trainer you play as in ${game.name}.`)}
+          <div class="player-list">
+            ${trainers.map(trainer => `
+              <button class="player-pick" type="button" data-player="${trainer.id}" aria-pressed="${trainer.id === playerId}">
+                <span class="player-pick-face" aria-hidden="true">${ctx.esc(initials(trainer.name))}</span>
+                <span class="player-pick-text">
+                  <b>${ctx.esc(trainer.name)}</b>
+                  <small>${ctx.esc(lookOf(trainer))} · Lv ${trainer.level || 1}</small>
+                </span>
+                <span class="go">${icons.arrow}</span>
+              </button>`).join('')}
+          </div>
+          <div class="step-nav">
+            <button class="btn ghost" type="button" id="back">${icons.arrow} Back</button>
+            <button class="btn ghost" type="button" data-route="create">${icons.plus} New trainer</button>
+          </div>`;
+        zone.querySelectorAll('button[data-player]').forEach(button => {
+          button.addEventListener('click', () => {
+            playerId = button.dataset.player;
+            ctx.setActiveTrainer(playerId);
+            ctx.syncChrome();
+            step = 3;
+            paint();
+          });
         });
         zone.querySelector('#back').addEventListener('click', () => {
           step = 1;
@@ -182,9 +229,10 @@ export default function gamesScreen(ctx) {
         if (game.id === 'horizon') {
           // Horizon hosts by joining a fresh room code. The room then shows in
           // the open games list for other trainers to join.
+          const character = saveHorizonCharacter(horizonCharId);
           const room = `hz-${Math.random().toString(36).slice(2, 6)}`;
           try { localStorage.setItem('horizon-room', room); } catch {}
-          ctx.toast(`Hosting Horizon room ${room.toUpperCase()}…`);
+          ctx.toast(`Hosting Horizon room ${room.toUpperCase()} as ${character.name}…`);
           ctx.go('horizon');
           return;
         }
@@ -309,6 +357,7 @@ export default function gamesScreen(ctx) {
               if (room) {
                 try { localStorage.setItem('horizon-room', room); } catch {}
               }
+              saveHorizonCharacter(horizonCharId);
               saveChoice('horizon', 'online');
               ctx.go('horizon');
               return;
@@ -334,18 +383,27 @@ export default function gamesScreen(ctx) {
 
       function renderHostJoin() {
         const game = gameById(selectedId);
-        const trainer = ctx.trainers().find(item => item.id === playerId) || ctx.active();
-        if (!game || !trainer) {
+        if (!game) {
           step = 1;
           paint();
           return;
         }
-        playerId = trainer.id;
+        const isHorizon = game.id === 'horizon';
+        const character = isHorizon ? saveHorizonCharacter(horizonCharId) : null;
+        const trainer = ctx.trainers().find(item => item.id === playerId) || ctx.active();
+        if (!isHorizon && !trainer) {
+          step = 2;
+          paint();
+          return;
+        }
+        if (!isHorizon) playerId = trainer.id;
+        const who = isHorizon ? character.name : trainer.name;
         zone.innerHTML = `
-          ${stepHead('Host or join?', `${trainer.name} · ${game.name}. Host a new table, or select an open game to join.`)}
+          ${stepHead('Host or join?', `${who} · ${game.name}. Host a new table, or select an open game to join.`)}
           <div class="review">
-            <div class="review-row"><span>Player</span><b>${ctx.esc(trainer.name)}</b></div>
-            <div class="review-row"><span>Game</span><b>${ctx.esc(game.name)}</b></div>
+            ${isHorizon
+              ? `<div class="review-row"><span>Character</span><b>${ctx.esc(character.name)}</b></div><div class="review-row"><span>Game</span><b>${ctx.esc(game.name)}</b></div>`
+              : `<div class="review-row"><span>Player</span><b>${ctx.esc(trainer.name)}</b></div><div class="review-row"><span>Game</span><b>${ctx.esc(game.name)}</b></div>`}
           </div>
           <div class="mode-picks" style="margin-top:14px">
             <button class="mode-pick" type="button" id="pick-host">
@@ -388,15 +446,18 @@ export default function gamesScreen(ctx) {
           if (lobby) onLobby(lobby.state);
         });
 
-        startLobby(trainer);
+        const lobbyTrainer = isHorizon
+          ? {id: trainer?.id || 'horizon', name: character.name, look: trainer?.look || DEFAULT_LOOK}
+          : trainer;
+        startLobby(lobbyTrainer);
         onLobby(lobby.state);
       }
 
       function paint() {
         paintFlow();
         if (step !== 3) stopLobby();
-        if (step === 1) renderPlayers();
-        else if (step === 2) renderGames();
+        if (step === 1) renderGames();
+        else if (step === 2) renderPlayers();
         else renderHostJoin();
         if (!firstPaint) zone.scrollIntoView({behavior: 'smooth', block: 'nearest'});
         firstPaint = false;

@@ -2935,3 +2935,619 @@ body[data-screen="monopoly"] .screen {
 .race-result-card p { margin: 0; color: var(--text-soft); font-size: 13px; }
 
 .race-fallback { padding: 24px; color: var(--text-soft); text-align: center; }
+
+/* ==========================================================================
+   Red and white Pokémon theme for all games and menus.
+   White cards and panels, red borders, red headings and red buttons.
+   ========================================================================== */
+
+:root {
+  --red: #e01b2b;
+  --red-bright: #ff3d48;
+  --red-dark: #b3121f;
+  --red-deep: #7a0a14;
+  --gold: #e01b2b;
+  --gold-dark: #b3121f;
+  --blue: #e01b2b;
+  --blue-dark: #b3121f;
+  --grass: #e01b2b;
+  --ink: #2a0a10;
+  --cream: #fff8f6;
+  --text: #2b1116;
+  --text-soft: #5c3339;
+  --muted: #8a656b;
+  --line: #f1b7be;
+  --paper: #ffffff;
+  --paper-2: #fff5f4;
+  --panel: #ffffff;
+  --field: #ffffff;
+  --shadow: 0 16px 34px rgba(179, 18, 31, .16);
+  --shadow-soft: 0 8px 20px rgba(179, 18, 31, .12);
+}
+
+html { scrollbar-color: var(--red) #fff5f4; }
+::-webkit-scrollbar-track { background: #fff5f4; }
+::-webkit-scrollbar-thumb { border-color: #fff5f4; background: linear-gradient(180deg, var(--red-bright), var(--red-dark)); }
+::-webkit-scrollbar-corner { background: #fff5f4; }
+
+body {
+  color: var(--text);
+  background-color: #fff7f5;
+}
+
+body::before {
+  background:
+    radial-gradient(ellipse at 50% 4%, rgba(224, 27, 43, .16), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, .9) 0%, rgba(255, 246, 245, .94) 46%, rgba(255, 241, 241, .97) 100%);
+}
+
+/* Giant Poké Ball behind the lobby, lighter on a white page. */
+.app-shell::before {
+  opacity: .12;
+  box-shadow: inset 0 0 0 clamp(6px, 1.1vmin, 16px) #fff, 0 0 90px rgba(224, 27, 43, .14);
+}
+
+.app-shell::after {
+  opacity: .22;
+  border-color: var(--red-dark);
+}
+
+/* ---------- Top bar and navigation ---------- */
+
+.topbar {
+  background: rgba(255, 255, 255, .96);
+  border-bottom: 3px solid var(--red);
+  box-shadow: 0 8px 22px rgba(179, 18, 31, .12);
+}
+
+.brand { color: var(--text); }
+.brand-name span { color: var(--red); }
+.brand-sub { color: var(--muted); }
+
+.nav button {
+  background: #fff;
+  border: 2px solid var(--line);
+  color: var(--red-dark);
+}
+.nav button:hover { background: #fff1f2; color: var(--red-dark); border-color: var(--red); }
+.nav button[aria-current="page"] {
+  background: linear-gradient(145deg, var(--red-bright), var(--red-dark));
+  border-color: var(--red-dark);
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(122, 10, 20, .4);
+}
+
+.player-chip {
+  background: #fff;
+  border: 2px solid var(--line);
+  color: var(--text);
+  box-shadow: 0 3px 0 rgba(179, 18, 31, .16);
+}
+.player-chip:hover { border-color: var(--red); }
+.player-chip .avatar-dot { border-color: var(--red-dark); }
+
+/* No lobby or game-menu nav buttons while UNO is being played.
+   The desktop nav and the phone dock both hide. */
+body[data-screen="uno"] .nav { display: none !important; }
+body[data-screen="uno"] .dock { display: none !important; }
+body[data-screen="uno"] .screen { padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+
+/* ---------- Headings, text, chips ---------- */
+
+h1 { color: var(--red-dark); text-shadow: none; }
+h2, h3 { color: var(--red-dark); }
+.lead { color: var(--text-soft); }
+.kicker {
+  background: #fff5f5;
+  color: var(--red-dark);
+  border-color: var(--red);
+  box-shadow: 0 2px 0 rgba(179, 18, 31, .16);
+}
+.sub { color: var(--muted); }
+.label { color: var(--red-dark); }
+.panel-head .sub { color: var(--muted); }
+.status-line { color: var(--text-soft); }
+.go { color: var(--red); }
+
+.panel, .room-card, .step-panel {
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  box-shadow: var(--shadow-soft);
+}
+.panel + .panel { margin-top: 16px; }
+.divider { background: linear-gradient(90deg, rgba(224, 27, 43, .35), rgba(224, 27, 43, .05)); }
+
+/* ---------- Home ---------- */
+
+.hero-main {
+  border: 2px solid var(--red-dark);
+  background:
+    radial-gradient(circle at 84% 16%, rgba(255, 255, 255, .9) 0 11%, transparent 12%),
+    radial-gradient(circle at 74% 34%, rgba(255, 255, 255, .16), transparent 42%),
+    linear-gradient(150deg, #e01b2b 0%, #b3121f 48%, #7a0a14 100%);
+  color: #fff;
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.hero-main::after {
+  border-color: rgba(255, 255, 255, .2);
+}
+.hero-main h1 { color: #fff; text-shadow: 0 3px 0 rgba(122, 10, 20, .4); }
+.hero-main .lead { color: #ffe3e5; }
+.hero-main .kicker { background: #fff; color: var(--red-dark); border-color: #fff; }
+.hero-main .btn.primary { --btn-bg: linear-gradient(150deg, #fff, #ffe9ea); --btn-fg: var(--red-dark); border-color: #fff; }
+.hero-main .btn.blue { --btn-bg: rgba(255, 255, 255, .14); --btn-fg: #fff; border-color: rgba(255, 255, 255, .7); }
+.hero-main .btn.ghost { --btn-bg: transparent; --btn-fg: #fff; border-color: rgba(255, 255, 255, .75); }
+
+.hero-side {
+  border: 2px solid var(--line);
+  background: #fff;
+  box-shadow: var(--shadow-soft);
+}
+.trainer-card .name { color: var(--red-dark); }
+.trainer-card .sub { color: var(--muted); }
+.trainer-face { border-color: var(--red-dark); }
+.mini-stat { background: #fff6f6; border-color: var(--line); }
+.mini-stat b { color: var(--red-dark); }
+.mini-stat span { color: var(--muted); }
+
+.mode-card {
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 4px 0 rgba(179, 18, 31, .14), 0 10px 22px rgba(179, 18, 31, .08);
+}
+.mode-card::after { background: var(--red); opacity: .08; }
+.mode-card:hover {
+  border-color: var(--red);
+  box-shadow: 0 6px 0 rgba(179, 18, 31, .18), 0 16px 28px rgba(179, 18, 31, .14);
+}
+.mode-card h3 { color: var(--red-dark); }
+.mode-card p { color: var(--text-soft); }
+.mode-icon { background: var(--red); color: #fff; border-color: var(--red-dark); }
+.type-chip { background: #fff5f5; color: var(--red-dark); border-color: var(--red); }
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  --btn-bg: linear-gradient(150deg, #fff, #ffe9ea);
+  --btn-fg: var(--red-dark);
+  border: 2px solid var(--red-dark);
+  box-shadow: 0 4px 0 rgba(122, 10, 20, .35);
+}
+.btn.primary, .btn.red { --btn-bg: linear-gradient(150deg, #ff3d48, #c21320); --btn-fg: #fff; border-color: var(--red-dark); }
+.btn.blue, .btn.grass { --btn-bg: linear-gradient(150deg, #fff, #ffe9ea); --btn-fg: var(--red-dark); border-color: var(--red-dark); }
+.btn.ghost { --btn-bg: #fff; --btn-fg: var(--red-dark); border-color: var(--red); box-shadow: none; }
+.btn.ghost:hover { border-color: var(--red-dark); background: #fff2f3; filter: none; }
+.btn:hover { filter: brightness(1.04); }
+.btn:disabled { box-shadow: 0 3px 0 rgba(122, 10, 20, .18); }
+
+.btn:focus-visible,
+input[type="text"]:focus,
+select:focus,
+.chip:focus-visible,
+button:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+
+/* ---------- Fields, chips, lists, rooms ---------- */
+
+.field > span { color: var(--red-dark); }
+input[type="text"], select {
+  background: #fff;
+  color: var(--text);
+  border: 2px solid var(--line);
+}
+input[type="text"]::placeholder { color: #b59aa0; }
+input[type="color"] { background: #fff; border-color: var(--line); }
+.chip {
+  background: #fff;
+  border: 2px solid var(--line);
+  color: var(--text);
+  box-shadow: 0 2px 0 rgba(179, 18, 31, .14);
+}
+.chip[aria-pressed="true"] {
+  background: var(--red);
+  border-color: var(--red-dark);
+  color: #fff;
+}
+
+.player-pick, .mode-pick, .mode-option {
+  background: #fff;
+  border: 2px solid var(--line);
+  color: var(--text);
+  box-shadow: 0 4px 0 rgba(179, 18, 31, .14);
+}
+.player-pick:hover, .mode-pick:hover, .mode-option:hover {
+  border-color: var(--red);
+  background: #fffafa;
+}
+.player-pick[aria-pressed="true"], .mode-pick[aria-pressed="true"], .mode-option[aria-pressed="true"] {
+  border-color: var(--red);
+  background: #fff2f3;
+  box-shadow: 0 4px 0 rgba(179, 18, 31, .16), 0 0 0 3px rgba(224, 27, 43, .16);
+}
+.player-pick-face {
+  border-color: var(--red-dark);
+  background: linear-gradient(150deg, var(--red-bright), var(--red-dark));
+  box-shadow: 0 3px 0 rgba(122, 10, 20, .35);
+}
+.player-pick-text b { color: var(--red-dark); }
+.player-pick-text small { color: var(--muted); }
+.player-pick .go { color: var(--red); }
+.mode-pick b, .mode-option b { color: var(--red-dark); }
+.mode-pick small, .mode-option small { color: var(--text-soft); }
+.mode-option .dot { background: var(--red); color: #fff; border-color: var(--red-dark); }
+
+.review-row { background: #fff7f7; border-color: var(--line); }
+.review-row span { color: var(--muted); }
+.review-row b { color: var(--ink); }
+
+.trainer-row, .room { background: #fff; border: 2px solid var(--line); }
+.trainer-row.is-active, .room.mine {
+  border-color: var(--red);
+  background: #fff2f3;
+  box-shadow: 0 0 0 2px rgba(224, 27, 43, .12);
+}
+.trainer-row .who b, .room b { color: var(--red-dark); }
+.trainer-row .who small, .room small { color: var(--muted); }
+.room .players-count {
+  color: var(--red-dark);
+  background: #fff5f5;
+  border-color: var(--line);
+}
+.empty-state {
+  border: 2px dashed var(--line);
+  color: var(--text-soft);
+  background: rgba(255, 255, 255, .7);
+}
+
+.room-card { background: #fff; border-color: var(--line); }
+.room-code {
+  background: var(--red-dark);
+  color: #fff;
+  border-color: var(--red-dark);
+}
+.slot { background: #fff7f7; border-color: var(--line); color: var(--muted); }
+.slot.filled { border-color: var(--red); background: #fff0f1; color: var(--red-dark); }
+.slot.host::after { color: var(--red); }
+.offline-note { color: var(--red-dark); border-color: var(--red); background: #fff3f4; }
+.dot-live { border-color: var(--red-dark); }
+
+/* ---------- Steps and game menu ---------- */
+
+.steps {
+  border: 2px solid var(--line);
+  background: #fff;
+  box-shadow: var(--shadow-soft);
+}
+.step + .step::before { background: var(--line); }
+.step.is-done + .step::before { background: var(--red); }
+.step-num {
+  border-color: var(--red-dark);
+  background: #fff5f5;
+  color: var(--muted);
+}
+.step.is-done .step-num { background: var(--red); color: #fff; }
+.step.is-now .step-num {
+  background: var(--red-dark);
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(224, 27, 43, .18);
+}
+.step-label { color: var(--muted); }
+.step.is-now .step-label { color: var(--red); }
+.step.is-done .step-label { color: var(--red-dark); }
+button.step-btn:hover .step-label { color: var(--red); }
+.step-tag { color: var(--red); }
+.step-head .sub { color: var(--muted); }
+
+.group-head h2 { color: var(--red-dark); }
+.group-head::after { background: linear-gradient(90deg, rgba(224, 27, 43, .4), rgba(224, 27, 43, .02)); }
+
+.game-card {
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 4px 0 rgba(179, 18, 31, .16), 0 10px 22px rgba(179, 18, 31, .08);
+}
+.game-card::before { background: var(--red); opacity: .09; }
+.game-card:hover {
+  border-color: var(--red);
+  box-shadow: 0 6px 0 rgba(179, 18, 31, .18), 0 16px 28px rgba(179, 18, 31, .14);
+}
+.game-card.is-selected {
+  border-color: var(--red);
+  background: #fff2f3;
+  box-shadow: 0 4px 0 rgba(179, 18, 31, .18), 0 0 0 3px rgba(224, 27, 43, .16);
+}
+.game-card.is-selected::after {
+  background: var(--red);
+  border-color: var(--red-dark);
+  color: #fff;
+}
+.game-ico {
+  border-color: var(--red-dark);
+  background:
+    radial-gradient(circle at 32% 22%, rgba(255, 255, 255, .45), transparent 46%),
+    linear-gradient(180deg, var(--red) 0 44%, var(--ink) 44% 56%, #fff 56% 100%);
+  box-shadow: 0 3px 8px rgba(179, 18, 31, .28), inset 0 0 0 1px rgba(255, 255, 255, .2);
+}
+.game-ico svg { border-color: var(--red-dark); color: var(--red-dark); }
+.badge { background: #fff5f5; border-color: var(--line); color: var(--red-dark); }
+.game-card h3 { color: var(--red-dark); }
+.game-card p { color: var(--text-soft); }
+
+/* ---------- Character creation ---------- */
+
+.preview-wrap {
+  border: 2px solid var(--red-dark);
+  background:
+    radial-gradient(circle at 50% 76%, rgba(255, 255, 255, .22) 0 26%, transparent 27%),
+    radial-gradient(ellipse at 50% -10%, rgba(255, 88, 96, .5), transparent 62%),
+    linear-gradient(180deg, #e01b2b, #b3121f 62%, #7a0a14);
+  box-shadow: var(--shadow);
+}
+.preview-badge .name-tag {
+  background: #fff;
+  border-color: var(--red);
+  color: var(--red-dark);
+  box-shadow: 0 2px 8px rgba(122, 10, 20, .25);
+}
+.preview-badge .lvl-tag {
+  background: linear-gradient(150deg, var(--red-bright), var(--red-dark));
+  border-color: #fff;
+  color: #fff;
+}
+.preview-loader { background: rgba(255, 255, 255, .92); color: var(--red-dark); }
+.preview-foot { background: #fff; border-top: 2px solid var(--line); color: var(--muted); }
+
+/* ---------- Mobile dock and toast ---------- */
+
+.dock { background: rgba(255, 255, 255, .97); border-top: 3px solid var(--red); }
+.dock button { color: var(--red-dark); }
+.dock button[aria-current="page"] {
+  background: linear-gradient(145deg, var(--red-bright), var(--red-dark));
+  border-color: var(--red-dark);
+  color: #fff;
+}
+.toast {
+  background: #fff;
+  color: var(--red-dark);
+  border: 2px solid var(--red);
+  box-shadow: 0 12px 28px rgba(179, 18, 31, .22);
+}
+
+/* ---------- Shared game panels ---------- */
+
+.chess-turn, .uno-turn, .sl-turn {
+  border: 2px solid var(--red);
+  background: #fff3f4;
+  color: var(--red-dark);
+}
+.chess-turn.is-over, .uno-turn.is-over, .sl-turn.is-over {
+  border-color: var(--red);
+  background: #fff0f1;
+}
+.chess-history, .uno-log, .sl-log {
+  background: #fff7f7;
+  border-color: var(--line);
+  color: var(--text-soft);
+}
+.chess-history p, .uno-log p, .sl-log p { color: var(--text-soft); }
+.chess-history p:first-child, .uno-log p:first-child, .sl-log p:first-child { color: var(--ink); }
+.chess-loading { background: #fff7f7; border-color: var(--line); color: var(--red); }
+.chess-zoom button { background: #fff; border-color: var(--red); color: var(--red); }
+.chess-board-head .sub { color: var(--muted); }
+
+/* UNO */
+.uno-board {
+  border: 2px solid var(--line);
+  background: radial-gradient(ellipse at 50% 20%, #fff0f1, #ffffff 70%);
+  box-shadow: inset 0 0 28px rgba(224, 27, 43, .07), 0 8px 20px rgba(179, 18, 31, .1);
+}
+.uno-seat { background: #fff; border: 1px solid var(--line); }
+.uno-seat.is-turn {
+  border-color: var(--red);
+  background: #fff0f1;
+  box-shadow: 0 0 0 2px rgba(224, 27, 43, .18);
+}
+.uno-who { color: var(--red-dark); }
+.uno-call { background: var(--red); color: #fff; }
+.uno-count { color: var(--muted); }
+.uno-deck-count { background: #fff; border-color: var(--line); color: var(--text-soft); }
+.uno-hand-head .sub { color: var(--muted); }
+.uno-actions .btn { border-color: var(--red); color: var(--red-dark); }
+.uno-colour { background: rgba(255, 255, 255, .88); }
+.uno-colour-box h3 { color: var(--red-dark); }
+.uno-hand .uno-card.is-playable {
+  outline: 3px solid var(--red);
+  box-shadow: 0 5px 0 rgba(122, 10, 20, .35), 0 0 0 6px rgba(224, 27, 43, .16);
+}
+
+/* Horizon shell and bar */
+.hz-shell { background: #fff7f5; }
+.hz-bar {
+  background: #fff;
+  border-bottom: 3px solid var(--red);
+  box-shadow: 0 8px 20px rgba(179, 18, 31, .12);
+}
+.hz-title b { color: var(--red-dark); }
+.hz-title small { color: var(--muted); }
+.hz-chip { background: #fff7f7; border-color: var(--line); color: var(--red-dark); }
+.hz-chip b { color: var(--red-dark); }
+.hz-chip small { color: var(--muted); }
+.hz-stage { background: radial-gradient(ellipse at 50% 0%, rgba(224, 27, 43, .1), #fff7f5 70%); }
+.hz-frame {
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--red-dark), 0 0 0 5px rgba(224, 27, 43, .35), 0 18px 40px rgba(179, 18, 31, .18);
+}
+.hz-loading { background: #fff; color: var(--red-dark); }
+
+/* Snakes and Ladders */
+.sl-canvas {
+  border: 2px solid var(--line);
+  background: #fff7f7;
+  box-shadow: inset 0 0 28px rgba(224, 27, 43, .07);
+}
+.sl-pick { background: #fff7f7; border-color: var(--line); color: var(--red-dark); }
+.sl-seat { background: #fff; border-color: var(--line); }
+.sl-seat.is-turn {
+  border-color: var(--red);
+  background: #fff0f1;
+  box-shadow: 0 0 0 2px rgba(224, 27, 43, .16);
+}
+.sl-seat-name { color: var(--red-dark); }
+.sl-square { background: var(--red); color: #fff; }
+.sl-square.is-done { background: var(--red-dark); color: #fff; }
+.sl-fallback { color: var(--red); }
+.sl-die-readout { border-color: var(--red-dark); color: var(--red-dark); }
+
+/* Monopoly · Harbour City */
+.mp-mark { background: #fff; border-color: var(--red); color: var(--red); }
+.mp-shell .hz-bar { background: #fff; border-bottom-color: var(--red); }
+.mp-stage { background: radial-gradient(ellipse at 50% 0%, rgba(224, 27, 43, .12), #fff7f5 75%); }
+.mp-panel { background: radial-gradient(ellipse at top, #fff0f1, #ffffff 75%); }
+.mp-panel-inner {
+  background: #fff;
+  border: 2px solid var(--line);
+  color: var(--text);
+  box-shadow: var(--shadow-soft);
+}
+.mp-kicker { color: var(--red); }
+.mp-panel h1 { color: var(--red-dark); }
+.mp-status { color: var(--text-soft); }
+.mp-msg { color: var(--red-dark); }
+.mp-seat { background: #fff7f7; border-color: var(--line); color: var(--text-soft); }
+.mp-seat b { color: var(--red-dark); }
+.mp-seat.is-you { border-color: var(--red); background: #fff0f1; }
+.mp-hint { color: var(--muted); }
+
+/* Yu-Gi-Oh! */
+.ygo-waiting { border-color: var(--line); background: #fff7f7; }
+.ygo-result {
+  border: 2px solid var(--line);
+  background: radial-gradient(ellipse at 50% 0%, #fff0f1, #fff);
+}
+.ygo-result h2 { color: var(--red-dark); }
+.ygo-arena {
+  border: 2px solid var(--line);
+  background: radial-gradient(ellipse at 50% 0%, #fff0f1 0, #fff 52%, #fff7f5 100%);
+  box-shadow: inset 0 0 36px rgba(224, 27, 43, .06), 0 10px 22px rgba(179, 18, 31, .1);
+}
+.ygo-side { border: 1px solid var(--line); background: #fff7f7; }
+.ygo-side.is-you { border-color: var(--red); }
+.ygo-side.is-rival { border-color: var(--line); }
+.ygo-side.is-active { box-shadow: inset 0 0 0 1px var(--red), 0 0 16px rgba(224, 27, 43, .16); }
+.ygo-duelist { color: var(--red-dark); }
+.ygo-deck { border-color: var(--line); color: var(--muted); }
+.ygo-lp-label { color: var(--muted); }
+.ygo-lp-value { color: var(--red-dark); }
+.ygo-lp-track { border-color: var(--line); background: #ffe3e6; }
+.ygo-lp-track i { background: linear-gradient(90deg, var(--red), var(--red-bright)); }
+.ygo-side.is-rival .ygo-lp-track i { background: linear-gradient(90deg, var(--red-dark), #ff8a92); }
+.ygo-slot {
+  border-color: var(--line);
+  background: repeating-linear-gradient(135deg, rgba(224, 27, 43, .045) 0 6px, transparent 6px 12px);
+  color: var(--red);
+}
+.ygo-card-name { color: var(--ink); }
+.ygo-card-stats { color: var(--text-soft); }
+.ygo-vs { background: #fff; border-color: var(--red); color: var(--red); }
+.ygo-hand-wrap { border-top-color: var(--line); }
+.ygo-hand-title { color: var(--red-dark); }
+.ygo-hint { color: var(--muted); }
+
+/* Racing · Race Island */
+.race-garage {
+  background: radial-gradient(ellipse at 50% 0%, rgba(224, 27, 43, .1), #fff7f5 70%);
+  color: var(--text);
+}
+.race-garage h2 { color: var(--red-dark); }
+.race-garage .kicker { color: var(--red); }
+.race-status { color: var(--text-soft); }
+.race-car-pick {
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 3px 0 rgba(179, 18, 31, .14);
+}
+.race-car-pick:hover { border-color: var(--red); }
+.race-car-pick b { color: var(--red-dark); }
+.race-car-pick small { color: var(--muted); }
+.race-car-pick[aria-pressed="true"] {
+  border-color: var(--red);
+  background: #fff2f3;
+  box-shadow: 0 0 0 3px rgba(224, 27, 43, .18);
+}
+.race-car-visual { background: radial-gradient(ellipse at 50% 55%, #fff, #ffeef0 75%); }
+.race-track-pick { color: var(--red-dark); }
+.race-track-pick select { border: 2px solid var(--line); background: #fff; color: var(--text); }
+.race-garage-hint { background: transparent; color: var(--muted); }
+.race-wait { background: #fff; border: 2px dashed var(--red); color: var(--text); }
+.race-wait .sub { color: var(--muted); }
+.race-code { color: var(--red); }
+.race-hud-top, .race-hud-bottom {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .93);
+  color: var(--red-dark);
+  box-shadow: 0 4px 12px rgba(179, 18, 31, .15);
+}
+.race-hud-top span { color: var(--red); }
+.race-countdown { color: #fff; text-shadow: 0 3px 16px rgba(122, 10, 20, .9); }
+.race-boost progress { accent-color: var(--red); }
+.race-hint {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .93);
+  color: var(--text-soft);
+}
+.race-touch button {
+  border: 2px solid var(--red);
+  background: rgba(255, 255, 255, .93);
+  color: var(--red-dark);
+}
+.race-result { background: rgba(255, 255, 255, .86); }
+.race-result-card {
+  border: 2px solid var(--red);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.race-result-card h2 { color: var(--red-dark); }
+.race-result-card p { color: var(--text-soft); }
+.race-fallback { color: var(--text-soft); }
+.race-car-pick:focus-visible,
+.race-garage-actions .btn:focus-visible,
+.race-result-card .btn:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+
+/* Phone touch buttons stay hidden in desktop mode. */
+.race-desktop .race-touch { display: none !important; }
+@media (hover: hover) and (pointer: fine) {
+  .race-touch { display: none !important; }
+}
+@media (min-width: 761px) and (pointer: fine) {
+  .race-touch { display: none !important; }
+}
+
+/* ==========================================================================
+   Phone speed: no costly background blurs or fixed page photos.
+   The panels and bars keep their near-solid colours, so the look stays.
+   ========================================================================== */
+@media (max-width: 900px), (pointer: coarse) {
+  body { background-attachment: scroll; }
+  .topbar, .dock, .panel, .hero-side, .steps, .toast, .hz-bar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .mode-card::after { filter: none; opacity: .1; }
+  .app-shell::before { box-shadow: inset 0 0 0 10px #0c0206; }
+  .screen { animation: none; }
+  .step-panel { animation: none; }
+  .mode-card, .game-card, .player-pick, .mode-pick, .mode-option, .race-car-pick, .btn {
+    transition-duration: .01s;
+  }
+}

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {createTableScene, dieFaceTilt} from './table.js';
 import {square} from './links.js';
+import {isPhone, liteMaterialFrom, simplifyMaterials} from '../mobile-graphics.js';
 
 const TARGET = new THREE.Vector3(0, 8, 0);
 // Each seat stands a little to one side, so two tokens on a square both show.
@@ -20,19 +21,19 @@ function seatPoint(seat, n) {
 }
 
 // A Pokémon token: a slate base, a coloured ring and the PokéAPI picture.
-function createPiece(url, accent) {
+function createPiece(url, accent, lite = false) {
   const piece = new THREE.Group();
 
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(0.62, 0.72, 0.16, 24),
-    new THREE.MeshStandardMaterial({color: 0x24384c, roughness: 0.55}),
+    lite ? liteMaterialFrom({color: 0x24384c}) : new THREE.MeshStandardMaterial({color: 0x24384c, roughness: 0.55}),
   );
   base.position.y = 0.08;
-  base.castShadow = base.receiveShadow = true;
+  base.castShadow = base.receiveShadow = !lite;
 
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(0.64, 0.06, 8, 28),
-    new THREE.MeshStandardMaterial({color: accent, roughness: 0.35, metalness: 0.3}),
+    lite ? liteMaterialFrom({color: accent}) : new THREE.MeshStandardMaterial({color: accent, roughness: 0.35, metalness: 0.3}),
   );
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.17;
@@ -53,16 +54,17 @@ function createPiece(url, accent) {
 }
 
 export function createTableView(host) {
+  const mobile = isPhone();
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({antialias: true});
+    renderer = new THREE.WebGLRenderer({antialias: !mobile, powerPreference: 'high-performance'});
   } catch {
     host.innerHTML = '<p class="sl-fallback">This browser cannot draw the 3D table. Use a newer browser to play.</p>';
     return null;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
+  renderer.shadowMap.enabled = !mobile;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
@@ -71,7 +73,9 @@ export function createTableView(host) {
   container.append(renderer.domElement);
   host.append(container);
 
-  const {scene, animate, die} = createTableScene();
+  const {scene, animate, die} = createTableScene(mobile);
+  // Phones use plain lit materials for the table, snakes and tiles.
+  if (mobile) simplifyMaterials(scene);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
 
   let angle = 0.09;
@@ -93,6 +97,7 @@ export function createTableView(host) {
     angle -= (event.clientX - dragging.x) * 0.006;
     elevation = Math.max(0.25, Math.min(1.35, elevation + (event.clientY - dragging.y) * 0.005));
     dragging = {x: event.clientX, y: event.clientY};
+    schedule();
   });
 
   const endDrag = () => {
@@ -106,6 +111,7 @@ export function createTableView(host) {
     event => {
       event.preventDefault();
       distance = Math.max(17, Math.min(55, distance * Math.exp(event.deltaY * 0.001)));
+      schedule();
     },
     {passive: false},
   );
@@ -170,22 +176,42 @@ export function createTableView(host) {
   }
 
   let last = performance.now();
+  let dirty = true;
+  let frameId = 0;
+
+  // Phones draw only while something moves or changes. The idle table stays
+  // still and takes no graphics work, so the game runs smooth.
+  function schedule() {
+    dirty = true;
+    if (!frameId) frameId = requestAnimationFrame(frame);
+  }
+
+  function moving() {
+    if (dice.spin > 0 || dice.bounce > 0) return true;
+    for (const piece of pieces) {
+      if (piece.userData.move || piece.userData.queue.length) return true;
+    }
+    return false;
+  }
 
   function frame(now) {
+    frameId = 0;
     if (disposed) return;
     if (!container.isConnected) {
       api.dispose();
       return;
     }
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     resize();
     placeCamera();
-    animate(now / 1000);
+    if (!mobile) animate(now / 1000);
 
     for (const piece of pieces) {
-      const idle = 1 + Math.sin(now / 420 + piece.userData.seat) * 0.03;
-      piece.userData.sprite.scale.set(2 * idle, 2 * idle, 1);
+      if (!mobile) {
+        const idle = 1 + Math.sin(now / 420 + piece.userData.seat) * 0.03;
+        piece.userData.sprite.scale.set(2 * idle, 2 * idle, 1);
+      }
       stepPiece(piece, dt);
     }
 
@@ -203,7 +229,8 @@ export function createTableView(host) {
     }
 
     renderer.render(scene, camera);
-    frame.id = requestAnimationFrame(frame);
+    dirty = false;
+    if (!mobile || moving()) frameId = requestAnimationFrame(frame);
   }
 
   const api = {
@@ -215,11 +242,12 @@ export function createTableView(host) {
       }
       pieces.length = 0;
       list.forEach((item, seat) => {
-        const piece = createPiece(item.url, item.accent);
+        const piece = createPiece(item.url, item.accent, mobile);
         piece.userData.seat = seat;
         pieces.push(piece);
         scene.add(piece);
       });
+      schedule();
     },
     placePiece(seat, n) {
       const piece = pieces[seat];
@@ -228,6 +256,7 @@ export function createTableView(host) {
       piece.userData.move = null;
       piece.userData.walking = false;
       piece.position.copy(seatPoint(seat, n));
+      schedule();
     },
     // Walk a piece along a list of {square, duration, arc} steps.
     walk(seat, path, done) {
@@ -248,26 +277,32 @@ export function createTableView(host) {
         piece.userData.move = null;
         piece.position.copy(seatPoint(seat, last.square));
         finishWalk(piece);
+        schedule();
       }, (total + 0.4) * 1000);
       if (!piece.userData.walking) {
         piece.userData.walking = true;
         startNext(piece);
       }
+      schedule();
     },
     rollDie(value) {
       dice.spin = 0.75;
       dice.tilt = dieFaceTilt(value);
       dice.bounce = 0.4;
+      schedule();
     },
     zoom(step) {
       distance = step === 'in' ? Math.max(17, distance / 1.15) : step === 'out' ? Math.min(55, distance * 1.15) : FIT;
       angle = step === 'fit' ? 0.09 : angle;
       elevation = step === 'fit' ? 0.88 : elevation;
+      schedule();
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      cancelAnimationFrame(frame.id);
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = 0;
+      window.removeEventListener('resize', schedule);
       for (const piece of pieces) piece.userData.texture.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
@@ -275,8 +310,9 @@ export function createTableView(host) {
     },
   };
 
+  window.addEventListener('resize', schedule);
   resize();
   placeCamera();
-  frame.id = requestAnimationFrame(frame);
+  schedule();
   return api;
 }

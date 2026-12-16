@@ -103,13 +103,18 @@ function paintChrome() {
 async function render() {
   const ticket = ++renderTicket;
   const nextRoute = parseRoute();
-  // Trainers, characters, saves and Pokémon come from the JesseWorld database.
-  await loadTrainers();
+  // The access-restricted page must not call the profile API while blocked,
+  // or a 403 would send it to itself again.
+  if (nextRoute !== 'access-denied') {
+    // Trainers, characters, saves and Pokémon come from the JesseWorld database.
+    await loadTrainers();
+    if (ticket !== renderTicket) return;
+    if (trainersError()) {
+      if (!loadErrorShown) { loadErrorShown = true; toast('Could not load JesseWorld players: ' + trainersError()); }
+    } else loadErrorShown = false;
+  }
   if (ticket !== renderTicket) return;
   route = nextRoute;
-  if (trainersError()) {
-    if (!loadErrorShown) { loadErrorShown = true; toast('Could not load JesseWorld players: ' + trainersError()); }
-  } else loadErrorShown = false;
   // The full-screen games hide the lobby header and the phone dock.
   document.body.dataset.screen = route;
   screen?.destroy?.();

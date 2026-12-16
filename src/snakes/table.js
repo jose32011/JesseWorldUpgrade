@@ -14,7 +14,7 @@ const SNAKE_COLORS = [
   0x4f8f3a, 0x7a5a2c, 0x3f6b3f, 0x8a4a2a, 0x6b7a35, 0x2f4a3f, 0x9a8a3a, 0x5a3a5a, 0x3a5a7a, 0x6a6a2a,
 ];
 
-function createSnakeHead(color) {
+function createSnakeHead(color, lite = false) {
   const group = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({color, roughness: 0.55});
   const shade = new THREE.MeshStandardMaterial({
@@ -57,7 +57,7 @@ function createSnakeHead(color) {
   group.add(tongue);
 
   group.traverse(part => {
-    if (part.isMesh) part.castShadow = true;
+    if (part.isMesh) part.castShadow = !lite;
   });
   // The head reads a little wider than the body, so the snake looks alive.
   group.scale.setScalar(1.3);
@@ -257,7 +257,7 @@ export function dieFaceTilt(value) {
 }
 
 // The whole table: board, snakes, ladders and die.
-export function createTableScene() {
+export function createTableScene(lite = false) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x1a2230);
   const models = new THREE.Group();
@@ -267,7 +267,7 @@ export function createTableScene() {
   const sun = new THREE.DirectionalLight(0xfff0d6, 2.2);
   sun.position.set(10, 40, 15);
   sun.target.position.set(0, 8, 0);
-  sun.castShadow = true;
+  sun.castShadow = !lite;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 80});
   sun.shadow.normalBias = 0.03;
@@ -292,34 +292,45 @@ export function createTableScene() {
     }
     const tile = new THREE.Mesh(geometry, [gap, gap, top, gap, gap, gap]);
     tile.position.set(p.x, 8.35, p.z);
-    tile.castShadow = tile.receiveShadow = true;
+    tile.castShadow = tile.receiveShadow = !lite;
     models.add(tile);
   }
 
   const table = pokeballTable();
   table.position.set(0, 6.78, 0);
-  table.receiveShadow = true;
+  table.receiveShadow = !lite;
   models.add(table);
 
   // Block-built slate rim around the white foundation, as on a real Poké Ball.
+  // One instanced mesh per stone colour keeps this to three draw calls.
   const stoneMats = [0x2b3340, 0x3b4657, 0x232a35].map(
     color => new THREE.MeshStandardMaterial({color, roughness: 1}),
   );
   const rimGeometry = new THREE.BoxGeometry(0.5, 0.55, 0.5);
+  const rimSpots = [[], [], []];
   for (let i = 0; i < 42; i++) {
     for (const side of [-1, 1]) {
       for (const axis of ['x', 'z']) {
-        const block = new THREE.Mesh(rimGeometry, stoneMats[i % 3]);
-        block.position.set(
+        rimSpots[i % 3].push([
           axis === 'x' ? -10.25 + i * 0.5 : side * 10.5,
           8.13,
           axis === 'z' ? -10.25 + i * 0.5 : side * 10.5,
-        );
-        block.castShadow = block.receiveShadow = true;
-        models.add(block);
+        ]);
       }
     }
   }
+  const rimMatrix = new THREE.Matrix4();
+  rimSpots.forEach((spots, index) => {
+    if (!spots.length) return;
+    const rim = new THREE.InstancedMesh(rimGeometry, stoneMats[index], spots.length);
+    spots.forEach(([x, y, z], spot) => {
+      rimMatrix.makeTranslation(x, y, z);
+      rim.setMatrixAt(spot, rimMatrix);
+    });
+    rim.castShadow = rim.receiveShadow = !lite;
+    rim.computeBoundingSphere();
+    models.add(rim);
+  });
 
   const point = n => {
     const p = square(n);
@@ -367,13 +378,13 @@ export function createTableScene() {
       bodyDummy.updateMatrix();
       body.setMatrixAt(i, bodyDummy.matrix);
     }
-    body.castShadow = body.receiveShadow = true;
+    body.castShadow = body.receiveShadow = !lite;
     models.add(body);
     tails.push({body, rings, phase: index * 0.9});
 
     // A real snake head sits on the square where the snake bites the player,
     // and it looks down its own body towards the tail.
-    const {group: head3d, tongue} = createSnakeHead(color);
+    const {group: head3d, tongue} = createSnakeHead(color, lite);
     head3d.position.set(a.x, 8.5, a.z);
     head3d.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
     models.add(head3d);

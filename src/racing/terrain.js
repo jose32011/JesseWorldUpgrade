@@ -5,7 +5,7 @@ import {RACE_BLOCK_SIZE,raceTerrainHeight,createRaceLandscape} from './landscape
 import {createSmoothRaceTerrain} from './terrain-smooth.js';
 import {plantRaceForest} from './trees.js';
 
-export function createRaceTerrain(scene,maps,{trackPoint,length,theme='mountain',smooth=false,terrainStep=4,forestStep=18,bushes=true,maxTexture=0}={}){
+export function createRaceTerrain(scene,maps,{trackPoint,length,theme='mountain',smooth=false,terrainStep=4,forestStep=18,bushes=true,maxTexture=0,lite=false}={}){
  const landscape=trackPoint?createRaceLandscape(trackPoint,length):null,height=landscape?landscape.height:raceTerrainHeight;
  const themedType=(h)=>theme==='desert'?3:theme==='ice'?14:theme==='space'?25:(h-(landscape?74:0)>=58?14:h-(landscape?74:0)>14?2:h-(landscape?74:0)<=2?3:0);
  const positions=[],normals=[],uvs=[],colors=[],indices=[];
@@ -27,9 +27,13 @@ export function createRaceTerrain(scene,maps,{trackPoint,length,theme='mountain'
    }
   }
  }
- const material=new THREE.MeshStandardMaterial({...maps,vertexColors:true,roughness:1,bumpScale:.035,alphaTest:.45});
+ // Phones draw the shared block atlas with a cheap lit material: the colours
+ // and cut-out leaves stay, the bump and PBR layers are dropped.
+ const material=lite
+  ? new THREE.MeshLambertMaterial({map:maps.map,vertexColors:true,alphaTest:.45})
+  : new THREE.MeshStandardMaterial({...maps,vertexColors:true,roughness:1,bumpScale:.035,alphaTest:.45});
  let terrain;
- if(smooth){terrain=createSmoothRaceTerrain(scene,height,{theme,step:terrainStep}).mesh;terrain.userData.height=height;}
+ if(smooth){terrain=createSmoothRaceTerrain(scene,height,{theme,step:terrainStep,lite}).mesh;terrain.userData.height=height;}
  else{const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeBoundingSphere();
   terrain=new THREE.Mesh(geometry,material);terrain.userData.height=height;terrain.name='Race Island block terrain';scene.add(terrain);}
  // Reuse JesseWorld's block atlas for instanced trees and village buildings.
@@ -54,7 +58,7 @@ export function createRaceTerrain(scene,maps,{trackPoint,length,theme='mountain'
   const bushX=Math.round(x+Math.cos(roll*12)*7),bushZ=Math.round(z+Math.sin(roll*12)*7),bushGround=height(bushX,bushZ);
   if(bushGround!==null&&bushGround>4&&!landscape?.nearRoad(bushX,bushZ,4))forest.push({file:'Bush_Common',x:bushX,y:bushGround,z:bushZ,height:2.2+hash(bushX,bushZ)*.8,rotation:hash(x,z)*6.283});
  }
-   if(forest.length)plantRaceForest(scene,forest,{maxTexture}).catch(()=>{});
+   if(forest.length)plantRaceForest(scene,forest,{maxTexture,lite}).catch(()=>{});
  for(let v=0;v<4;v++){const a=v*Math.PI/2+.3;
   for(let i=0;i<9;i++){const x=Math.round(Math.sin(a)*295)+(i%3-1)*15,z=Math.round(Math.cos(a)*295)+(Math.floor(i/3)-1)*17,y=height(x,z);
    if(y===null||landscape?.nearRoad(x,z,35))continue;

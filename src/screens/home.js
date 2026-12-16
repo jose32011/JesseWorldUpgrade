@@ -49,8 +49,8 @@ export default function homeScreen(ctx) {
           <span class="type-chip" style="--accent:#8ec5ff">Multiplayer</span>
           <span class="mode-icon" style="--accent:#8ec5ff">${icons.drop}</span>
           <h3>Multiplayer</h3>
-          <p>Select your player, select a game, then host a table or join an open one.</p>
-          <span class="go">Select player and game ${icons.arrow}</span>
+          <p>Pick a game, select your character, then host a table or join an open one.</p>
+          <span class="go">Pick game and character ${icons.arrow}</span>
         </button>
 
         <button class="mode-card" type="button" data-route="create" style="--accent:#a6e08a">

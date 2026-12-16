@@ -11,15 +11,25 @@
       href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/horizon/assets/index-horizon-lobby.js?v=4"></script>
+    <script type="module" crossorigin src="/horizon/assets/index-horizon-lobby.js?v=5"></script>
     <link rel="stylesheet" crossorigin href="/horizon/assets/index-DqPyYbaV.css">
     <link rel="stylesheet" href="/horizon/battle-effects.css">
     <script>
-      // The Jesse Games lobby passes its saved trainer in the link.
+      // The Jesse Games lobby passes the Horizon character, room and trainer in the link.
       (function () {
-        var name = new URLSearchParams(location.search).get('name');
-        if (!name) return;
-        try { localStorage.setItem('horizon-name', name.slice(0, 16)); } catch (error) {}
+        var params = new URLSearchParams(location.search);
+        var name = params.get('name');
+        if (name) {
+          try { localStorage.setItem('horizon-name', name.slice(0, 16)); } catch (error) {}
+        }
+        var character = (params.get('character') || '').toLowerCase();
+        if (['hero', 'liko', 'roy', 'friede', 'orla', 'mollie', 'murdock'].indexOf(character) >= 0) {
+          try { localStorage.setItem('horizon-character', character); } catch (error) {}
+        }
+        var room = (params.get('room') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
+        if (room) {
+          try { localStorage.setItem('horizon-room', room); } catch (error) {}
+        }
       })();
     </script>
     <style>
@@ -528,78 +538,72 @@
         #titleScreen .lobby-row small { flex: 1 1 100%; }
       }
     </style>
+    <style>
+      /* Horizon title fallback: red and white, and no second lobby. The Jesse
+         Games lobby picks the character, the room and the mode. */
+      #titleRoomCode, #titleJoinBtn { display: none !important; }
+      #titleScreen .title-online { display: none !important; }
+      #titleScreen .controls { display: none !important; }
+      #titleScreen {
+        background:
+          radial-gradient(ellipse at 50% 4%, rgba(224, 27, 43, .18), transparent 58%),
+          linear-gradient(180deg, rgba(255, 255, 255, .94) 0%, rgba(255, 244, 244, .97) 55%, rgba(255, 238, 239, .99) 100%);
+        font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+        scrollbar-color: #e01b2b #fff5f4;
+      }
+      #titleScreen::-webkit-scrollbar { width: 10px; }
+      #titleScreen::-webkit-scrollbar-track { background: #fff5f4; }
+      #titleScreen::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #ff3d48, #b3121f); border: 2px solid #fff5f4; border-radius: 999px; }
+      #titleScreen::before { background: radial-gradient(circle, rgba(224, 27, 43, .18) 0%, rgba(224, 27, 43, .07) 52%, transparent 72%); box-shadow: none; }
+      #titleScreen .title-inner { position: relative; z-index: 1; width: min(640px, 94vw); }
+      #titleScreen .title-inner .tagline { margin-top: 12px; }
+      #titleScreen .title-actions { margin-top: 14px; }
+      #titleScreen .eyebrow { color: #b3121f; letter-spacing: .22em; }
+      #titleScreen .title-inner h1 { color: #b3121f; font-weight: 900; letter-spacing: .12em; }
+      #titleScreen .title-inner h1 span { color: #e01b2b; }
+      #titleScreen .tagline { color: #5c3339; line-height: 1.6; }
+      #titleScreen .lobby-trainer {
+        display: inline-block; margin: 10px auto 0; padding: 5px 12px;
+        border: 2px solid #f1b7be; border-radius: 999px; background: #fff;
+        color: #b3121f; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+      }
+      #titleScreen .btn { font-family: inherit; font-weight: 900; border-radius: 14px; border: 2px solid #b3121f; }
+      #titleScreen .btn.primary {
+        background: linear-gradient(145deg, #ff3d48, #b3121f); color: #fff;
+        box-shadow: 0 4px 0 #7a0a14, 0 12px 24px rgba(179, 18, 31, .22);
+      }
+      #titleScreen .btn.primary:hover { background: linear-gradient(145deg, #ff5560, #c21320); }
+      #titleScreen .btn.ghost { background: #fff; color: #b3121f; box-shadow: 0 4px 0 rgba(179, 18, 31, .2); }
+      #titleScreen .touch-hint, #titleScreen .credits { color: #8a656b; }
+      #titleScreen .credits a { color: #b3121f; }
+    </style>
     <script>
-      // Choose a character before you open a room or join one.
+      // The Jesse Games lobby picks the character, the room and the mode. The
+      // game goes straight into play, so its own title lobby does not show.
       (function () {
-        var trainers = [];
-        try {
-          var store = JSON.parse(localStorage.getItem('jesse-games-trainers-v1') || 'null');
-          trainers = Array.isArray(store && store.trainers)
-            ? store.trainers.filter(function (trainer) { return trainer && trainer.name; })
-            : [];
-        } catch (error) {}
-        var chosen = '';
-        try { chosen = localStorage.getItem('horizon-name') || ''; } catch (error) {}
-
-        function paintChars() {
-          var strip = document.getElementById('hzChars');
-          if (!strip) return;
-          strip.innerHTML = '';
-          trainers.forEach(function (trainer) {
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'hz-char';
-            button.setAttribute('aria-pressed', String(trainer.name === chosen));
-            var avatar = document.createElement('span');
-            avatar.className = 'hz-char-av';
-            avatar.textContent = String(trainer.name).trim().charAt(0).toUpperCase();
-            var label = document.createElement('span');
-            label.textContent = trainer.name;
-            button.append(avatar, label);
-            button.addEventListener('click', function () { choose(trainer); });
-            strip.append(button);
-          });
+        var params = new URLSearchParams(location.search);
+        if (params.get('autostart') !== '1') return;
+        var style = document.createElement('style');
+        style.textContent = '#titleScreen,#pauseMenuBtn{display:none!important}';
+        document.head.appendChild(style);
+        var timer = 0;
+        function tryStart() {
+          var title = document.getElementById('titleScreen');
+          var loading = document.getElementById('loadingScreen');
+          var btn = document.getElementById('startBtn');
+          if (!title || !loading || !btn) return;
+          if (title.classList.contains('hidden') || !loading.classList.contains('hidden')) return;
+          if (timer) return;
+          timer = setTimeout(function () {
+            timer = 0;
+            var current = document.getElementById('titleScreen');
+            if (current && !current.classList.contains('hidden')) btn.click();
+          }, 60);
         }
-
-        function choose(trainer) {
-          chosen = trainer.name;
-          try { localStorage.setItem('horizon-name', trainer.name); } catch (error) {}
-          var input = document.getElementById('mpName');
-          if (input) {
-            input.value = trainer.name;
-            input.dispatchEvent(new Event('change', {bubbles: true}));
-          }
-          paintChars();
-          try {
-            parent.postMessage({type: 'jesse-horizon-character', id: trainer.id}, location.origin);
-          } catch (error) {}
-        }
-
-        function buildChars() {
-          var online = document.querySelector('#titleScreen .title-online');
-          if (!online || online.querySelector('#hzChars') || !trainers.length) return;
-          var label = document.createElement('p');
-          label.className = 'hz-chars-label';
-          label.textContent = 'Play as';
-          var strip = document.createElement('div');
-          strip.id = 'hzChars';
-          online.insertBefore(strip, online.firstChild);
-          online.insertBefore(label, strip);
-          paintChars();
-        }
-
-        function paintHostLabel() {
-          var host = document.getElementById('titleHostBtn');
-          if (host && host.textContent !== 'Open a room') host.textContent = 'Open a room';
-        }
-
-        new MutationObserver(function () {
-          buildChars();
-          paintHostLabel();
-        }).observe(document.body, {childList: true, subtree: true});
-
-        buildChars();
-        paintHostLabel();
+        var observer = new MutationObserver(tryStart);
+        observer.observe(document.body, {attributes: true, attributeFilter: ['class'], childList: true, subtree: true});
+        window.addEventListener('load', tryStart);
+        tryStart();
       })();
     </script>
   

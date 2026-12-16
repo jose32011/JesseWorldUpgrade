@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {ChessPieceLibrary} from './pieces.js';
 import {SQUARE, squarePosition} from './layout.js';
 import {marbleTexture} from './textures.js';
+import {isPhone, liteMaterialFrom} from '../mobile-graphics.js';
 
 const FILES = 'abcdefgh';
 
@@ -74,9 +75,9 @@ function copyPiece(source) {
 }
 
 class PieceSet {
-  constructor(scene) {
+  constructor(scene, lite = false) {
     this.scene = scene;
-    this.library = new ChessPieceLibrary();
+    this.library = new ChessPieceLibrary(lite);
     this.pieces = new Map();
   }
 
@@ -106,14 +107,15 @@ class PieceSet {
 }
 
 export function createBoardView(host, onSquare) {
+  const mobile = isPhone();
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({antialias: true});
+    renderer = new THREE.WebGLRenderer({antialias: !mobile, powerPreference: 'high-performance'});
   } catch {
     host.innerHTML = '<p class="chess-fallback">This browser cannot draw the 3D board. Tap the squares in the move panel.</p>';
     return null;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -137,7 +139,8 @@ export function createBoardView(host, onSquare) {
   scene.add(rim);
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
-  const pieces = new PieceSet(scene);
+  const pieces = new PieceSet(scene, mobile);
+  const mat = options => mobile ? liteMaterialFrom(options) : new THREE.MeshStandardMaterial(options);
   const tiles = [];
   const disposables = [];
 
@@ -154,10 +157,10 @@ export function createBoardView(host, onSquare) {
     0.13,
   );
   disposables.push(lightTexture, darkTexture);
-  const lightMaterial = new THREE.MeshStandardMaterial({map: lightTexture, roughness: 0.34, metalness: 0.05});
-  const darkMaterial = new THREE.MeshStandardMaterial({map: darkTexture, roughness: 0.4, metalness: 0.12});
-  const chosen = new THREE.MeshStandardMaterial({color: '#ffcb05', roughness: 0.32, metalness: 0.25, emissive: '#8a5c10', emissiveIntensity: 0.45});
-  const legal = new THREE.MeshStandardMaterial({color: '#59d48f', roughness: 0.4, emissive: '#12673a', emissiveIntensity: 0.4});
+  const lightMaterial = mat({map: lightTexture, roughness: 0.34, metalness: 0.05});
+  const darkMaterial = mat({map: darkTexture, roughness: 0.4, metalness: 0.12});
+  const chosen = mat({color: '#ffcb05', roughness: 0.32, metalness: 0.25, emissive: '#8a5c10', emissiveIntensity: 0.45});
+  const legal = mat({color: '#59d48f', roughness: 0.4, emissive: '#12673a', emissiveIntensity: 0.4});
   disposables.push(lightMaterial, darkMaterial, chosen, legal);
 
   const tileGeometry = new THREE.BoxGeometry(SQUARE - 0.06, 0.25, SQUARE - 0.06);
@@ -177,9 +180,9 @@ export function createBoardView(host, onSquare) {
 
   // Red shell frame: dark red plastic, a white band on top, gold buttons at
   // the middle of the near and far sides.
-  const shell = new THREE.MeshStandardMaterial({color: '#a8121f', roughness: 0.36, metalness: 0.16});
-  const trim = new THREE.MeshStandardMaterial({color: '#f7efe3', roughness: 0.3, metalness: 0.1});
-  const gold = new THREE.MeshStandardMaterial({color: '#ffcb05', roughness: 0.24, metalness: 0.7});
+  const shell = mat({color: '#a8121f', roughness: 0.36, metalness: 0.16});
+  const trim = mat({color: '#f7efe3', roughness: 0.3, metalness: 0.1});
+  const gold = mat({color: '#ffcb05', roughness: 0.24, metalness: 0.7});
   disposables.push(shell, trim, gold);
   const frameWidth = 1.6;
   const span = 8 * SQUARE;
@@ -212,7 +215,7 @@ export function createBoardView(host, onSquare) {
 
   // Dark red floor with a gold ring, so the board reads as a Poké Ball table.
   const floorTexture = marbleTexture({base: '#3a0810', vein: '#78202c', shade: '#1a0409', size: 256, repeat: 6, strength: 1.3});
-  const floorMaterial = new THREE.MeshStandardMaterial({map: floorTexture, roughness: 0.85, metalness: 0.05});
+  const floorMaterial = mat({map: floorTexture, roughness: 0.85, metalness: 0.05});
   const floorGeometry = new THREE.CylinderGeometry(15.5, 15.5, 0.6, 48);
   const floor = new THREE.Mesh(floorGeometry, floorMaterial);
   floor.position.y = -1.25;
@@ -230,12 +233,21 @@ export function createBoardView(host, onSquare) {
   let pointer = null;
   let dragged = false;
   let size = 0;
-  let last = 0;
+  let dirty = true;
+  let frameId = 0;
+
+  // The board only changes when a piece moves, a square is chosen or the
+  // camera turns. Draw on those changes instead of running every frame.
+  function schedule() {
+    dirty = true;
+    if (!frameId) frameId = requestAnimationFrame(frame);
+  }
 
   function aim() {
     const radius = 24 * zoom;
     camera.position.set(Math.sin(angle) * radius, 18 * zoom, Math.cos(angle) * radius);
     camera.lookAt(0, 0.8, 0);
+    schedule();
   }
   aim();
 
@@ -317,24 +329,29 @@ export function createBoardView(host, onSquare) {
     canvas.style.height = `${height}px`;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    schedule();
   }
 
-  function frame(now) {
+  function frame() {
+    frameId = 0;
     if (!container.isConnected) {
       dispose();
       return;
     }
-    last = now;
     resize();
+    if (!dirty) return;
+    dirty = false;
     renderer.render(scene, camera);
-    frame.id = requestAnimationFrame(frame);
   }
+  window.addEventListener('resize', schedule);
   resize();
   renderer.render(scene, camera);
-  frame.id = requestAnimationFrame(frame);
+  dirty = false;
 
   function dispose() {
-    cancelAnimationFrame(frame.id);
+    if (frameId) cancelAnimationFrame(frameId);
+    frameId = 0;
+    window.removeEventListener('resize', schedule);
     renderer.dispose();
     renderer.forceContextLoss();
     disposables.forEach(item => item.dispose?.());
@@ -358,6 +375,7 @@ export function createBoardView(host, onSquare) {
             : tile.userData.base;
       }
       // Draw at once, so a board that is not animating still shows the pieces.
+      dirty = false;
       renderer.render(scene, camera);
     },
     dispose,

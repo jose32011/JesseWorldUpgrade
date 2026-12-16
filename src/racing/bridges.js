@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import {terrainUVs} from './terrain-material.js';
 
 // The asphalt stays at the physics height. Everything structural sits below it.
-export function createRaceBridges(scene,{trackPoint,length,height,maps,theme='mountain',segments=720}){
+export function createRaceBridges(scene,{trackPoint,length,height,maps,theme='mountain',segments=720,lite=false}){
  const group=new THREE.Group();group.name='Race road foundations and bridges';scene.add(group);
- const material=new THREE.MeshStandardMaterial({...maps,roughness:.9,bumpScale:.035});
+ const material=lite
+  ? new THREE.MeshLambertMaterial({map:maps.map,alphaTest:.45})
+  : new THREE.MeshStandardMaterial({...maps,roughness:.9,bumpScale:.035});
  const positions=[],uvs=[],indices=[],sections=[];
  const groundAt=(x,z)=>height(x,z)??54;
  for(let i=0;i<=segments;i++){

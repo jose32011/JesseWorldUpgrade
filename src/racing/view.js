@@ -10,6 +10,7 @@ import {createRaceSky} from './sky.js';
 import {createRaceWeaponVisuals} from './weapon-visuals.js';
 import {createRaceCarModel, createCarReflectionEnvironment} from './car-models.js';
 import {buildRaceCarLibrary} from './car-assets.js';
+import {simplifyMaterials} from '../mobile-graphics.js';
 import {createTerrainMaps} from './terrain-material.js';
 import {RACE_CARS, TRACK_LENGTH, raceCarType, raceTrack, trackPoint} from './tracks.js';
 import {rampHeight} from './physics.js';
@@ -33,14 +34,15 @@ function getTerrainMaps() {
 }
 
 const carLibraryPromises = new Map();
-function getCarLibrary(maxTexture) {
-  if (!carLibraryPromises.has(maxTexture)) {
-    carLibraryPromises.set(maxTexture, buildRaceCarLibrary(undefined, maxTexture).catch(() => {
-      carLibraryPromises.delete(maxTexture);
+function getCarLibrary(maxTexture, lite = false) {
+  const key = `${maxTexture}:${lite ? 1 : 0}`;
+  if (!carLibraryPromises.has(key)) {
+    carLibraryPromises.set(key, buildRaceCarLibrary(undefined, maxTexture, lite).catch(() => {
+      carLibraryPromises.delete(key);
       return new Map();
     }));
   }
-  return carLibraryPromises.get(maxTexture);
+  return carLibraryPromises.get(key);
 }
 
 let contactTexture = null;
@@ -65,9 +67,10 @@ function contactShadowTexture() {
 
 export function createRaceView(host, {onContextLost = () => {}} = {}) {
   const mobile = isPhone();
-  // Phones draw fewer road segments, a smaller terrain grid and a thinner forest.
+  // Phones draw a thinner forest and use light materials, but keep a sharper
+  // picture. The saved shader work pays for the higher pixel ratio.
   const budget = mobile
-    ? {segments: 260, bridgeSegments: 200, terrainStep: 8, forestStep: 32, bushes: false, maxTexture: 512, far: 1250, fogNear: 230, fogFar: 900, pixels: 520000, cap: 1.15}
+    ? {segments: 300, bridgeSegments: 200, terrainStep: 6, forestStep: 48, bushes: false, maxTexture: 256, far: 1350, fogNear: 250, fogFar: 1050, pixels: 1000000, cap: 1.5}
     : {segments: 720, bridgeSegments: 720, terrainStep: 4, forestStep: 18, bushes: true, maxTexture: 0, far: 1800, fogNear: 300, fogFar: 1200, pixels: 2600000, cap: 1.75};
 
   let renderer;
@@ -117,7 +120,9 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
   let quality = 1;
   let slowFrames = 0;
   const markerGeometry = new THREE.ConeGeometry(0.6, 1.3, 4);
-  const markerMaterial = new THREE.MeshStandardMaterial({color: 0x33f5ec, roughness: 0.75});
+  const markerMaterial = mobile
+    ? new THREE.MeshBasicMaterial({color: 0x33f5ec})
+    : new THREE.MeshStandardMaterial({color: 0x33f5ec, roughness: 0.75});
   const tempTarget = new THREE.Vector3();
   const cameraPosition = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
@@ -133,7 +138,7 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
     const height = Math.max(1, host.clientHeight);
     const fit = Math.sqrt(budget.pixels / (width * height));
     const cap = Math.min(window.devicePixelRatio || 1, budget.cap);
-    return Math.max(mobile ? 0.7 : 0.85, Math.min(cap, Math.max(1, fit)) * quality);
+    return Math.max(0.85, Math.min(cap, Math.max(1, fit)) * quality);
   }
 
   function resize() {
@@ -152,8 +157,9 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
     if (!isFinite(dt) || dt <= 0) return;
     if (dt > 0.04) {
       slowFrames += 1;
-      if (slowFrames > (mobile ? 24 : 45) && quality > 0.55) {
-        quality = Math.max(0.55, quality - 0.12);
+      const floor = mobile ? 0.6 : 0.55;
+      if (slowFrames > (mobile ? 18 : 45) && quality > floor) {
+        quality = Math.max(floor, quality - (mobile ? 0.08 : 0.12));
         slowFrames = 0;
         resize();
       }
@@ -194,8 +200,9 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
     scene.background = new THREE.Color(track.sky);
     scene.fog = new THREE.Fog(track.sky, budget.fogNear, budget.fogFar);
     camera = new THREE.PerspectiveCamera(host.clientWidth < host.clientHeight ? 78 : 65, Math.max(0.1, host.clientWidth / Math.max(1, host.clientHeight)), 0.1, budget.far);
-    scene.environment = createCarReflectionEnvironment();
-    raceSky = createRaceSky(scene, track.theme, SUN_OFFSET.clone().normalize());
+    // Phones use plain lit materials, so the reflection probe is not needed.
+    if (!mobile) scene.environment = createCarReflectionEnvironment();
+    raceSky = createRaceSky(scene, track.theme, SUN_OFFSET.clone().normalize(), mobile);
     scene.add(new THREE.HemisphereLight(0xe1f5ff, 0x485c32, 1.15));
     sunLight = new THREE.DirectionalLight(0xffeccd, 2);
     sunLight.castShadow = !mobile;
@@ -217,7 +224,9 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
 
     const materials = new Map();
     function mat(color) {
-      if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({color, roughness: 0.75}));
+      if (!materials.has(color)) materials.set(color, mobile
+        ? new THREE.MeshLambertMaterial({color})
+        : new THREE.MeshStandardMaterial({color, roughness: 0.75}));
       return materials.get(color);
     }
     function box(x, y, z, w, h, d, color) {
@@ -238,6 +247,7 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
       forestStep: budget.forestStep,
       bushes: budget.bushes,
       maxTexture: budget.maxTexture,
+      lite: mobile,
     });
     createRaceDock(scene, terrain.userData.height);
     createRaceBridges(scene, {
@@ -247,6 +257,7 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
       maps: terrainMaps,
       theme: track.theme,
       segments: budget.bridgeSegments,
+      lite: mobile,
     });
     if (track.tunnels) {
       for (let d = TRACK_LENGTH * 0.3; d < TRACK_LENGTH * 0.48; d += 6) {
@@ -280,6 +291,7 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
       theme: track.theme,
       rampHeight,
       segments: budget.segments,
+      lite: mobile,
     });
 
     const arrowGeometry = new THREE.BufferGeometry();
@@ -337,10 +349,13 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
       blob.visible = false;
       scene.add(blob);
       slotViews[index].root = root;
-      return {root, blob, visualKey: null, typeId: null};
+      return {root, blob, visualKey: null, typeId: null, wheels: [], steerFront: []};
     });
     library = new Map();
-    for (const type of RACE_CARS) library.set(type.id, createRaceCarModel(type));
+    for (const type of RACE_CARS) {
+      const model = createRaceCarModel(type);
+      library.set(type.id, mobile ? simplifyMaterials(model) : model);
+    }
     weaponVisuals = createRaceWeaponVisuals(scene, trackPointFn, TRACK_LENGTH);
 
     lastCars = [];
@@ -350,7 +365,7 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
     resize();
 
     const thisBuild = buildId;
-    getCarLibrary(budget.maxTexture).then(templates => {
+    getCarLibrary(budget.maxTexture, mobile).then(templates => {
       if (disposed || thisBuild !== buildId || !scene) return;
       if (!templates.size) return;
       for (const [id, model] of templates) library.set(id, model);
@@ -366,10 +381,15 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
     slot.typeId = typeId;
     slot.root.clear();
     const template = library.get(typeId) || library.get(RACE_CARS[0].id);
+    slot.wheels = [];
+    slot.steerFront = [];
     if (template) {
       const model = template.clone(true);
       model.traverse(part => {
         if (part.isMesh) part.castShadow = !mobile;
+        // Find the moving parts once, so a frame does not search the model tree.
+        if (part.name === 'rolling-wheel') slot.wheels.push(part);
+        if (part.name.startsWith('steer-front-')) slot.steerFront.push(part);
       });
       slot.root.add(model);
     }
@@ -476,10 +496,8 @@ export function createRaceView(host, {onContextLost = () => {}} = {}) {
             slot.root.position.copy(tempTarget);
           }
           slot.root.rotation.set(0, p.yaw - (car.side || 0) * 0.025 + (car.spinTime > 0 ? car.spinTime * Math.PI * 10 : 0), car.roll || 0);
-          slot.root.traverse(part => {
-            if (part.name === 'rolling-wheel') part.rotation.x += (car.speed || 0) * safeDt / 0.43;
-            if (part.name.startsWith('steer-front-')) part.rotation.y = -(car.side || 0) * 0.018;
-          });
+          for (const part of slot.wheels) part.rotation.x += (car.speed || 0) * safeDt / 0.43;
+          for (const part of slot.steerFront) part.rotation.y = -(car.side || 0) * 0.018;
           slot.root.visible = !car.protection || Math.floor(time * 10) % 2 === 0;
           slot.blob.visible = !(car.falling > 0);
           slot.blob.position.set(p.x, p.y + crown + 0.05, p.z);

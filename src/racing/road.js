@@ -46,7 +46,7 @@ const TILE=4;
 
 // A 30 m three-lane road: photo asphalt with a crown, worn wheel tracks,
 // painted edge lines and lane dashes, and a red/white kerb on both sides.
-export function createRaceRoad(scene,{trackPoint,length,halfWidth=15,color=0x43505b,theme='mountain',segments=720,rampHeight=()=>0}){
+export function createRaceRoad(scene,{trackPoint,length,halfWidth=15,color=0x43505b,theme='mountain',segments=720,rampHeight=()=>0,lite=false}){
  const crown=offset=>.09*(1-(offset/halfWidth)**2);
  // Asphalt photos are mid grey, so lift the track colour towards it.
  const tint=new THREE.Color(color);
@@ -83,8 +83,11 @@ export function createRaceRoad(scene,{trackPoint,length,halfWidth=15,color=0x435
  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
  geometry.setIndex(indices);
  geometry.computeVertexNormals();
- const material=new THREE.MeshStandardMaterial({...roadSurfaces(),color:tint,roughness:1,metalness:0,vertexColors:true});
- material.normalScale.set(.7,.7);
+ // Phones keep the photo asphalt but skip the normal and roughness maps.
+ const material=lite
+  ? new THREE.MeshLambertMaterial({map:roadSurfaces().map,color:tint,vertexColors:true})
+  : new THREE.MeshStandardMaterial({...roadSurfaces(),color:tint,roughness:1,metalness:0,vertexColors:true});
+ if(!lite)material.normalScale.set(.7,.7);
  const road=new THREE.Mesh(geometry,material);
  road.name='Photo asphalt race road';
  road.receiveShadow=true;
@@ -111,7 +114,9 @@ export function createRaceRoad(scene,{trackPoint,length,halfWidth=15,color=0x435
  paintGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(paint.uvs,2));
  paintGeometry.setIndex(paint.indices);
  paintGeometry.computeVertexNormals();
- const paintMaterial=new THREE.MeshStandardMaterial({color:0xf4f1e4,roughness:.62,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ const paintMaterial=lite
+  ? new THREE.MeshLambertMaterial({color:0xf4f1e4,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
+  : new THREE.MeshStandardMaterial({color:0xf4f1e4,roughness:.62,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
  const markings=new THREE.Mesh(paintGeometry,paintMaterial);
  markings.name='Lane lines and edge markings';
  scene.add(markings);
@@ -146,8 +151,10 @@ export function createRaceRoad(scene,{trackPoint,length,halfWidth=15,color=0x435
   vergeGeometry.setIndex(vergeIndices);
   vergeGeometry.computeVertexNormals();
   const vergeTint=theme==='ice'?0xdfe9ee:theme==='desert'?0xba9a6d:theme==='space'?0x4c4b5e:0x99886b;
-  const vergeMaterial=new THREE.MeshStandardMaterial({...roadVerge(),color:vergeTint,roughness:1,metalness:0,vertexColors:true});
-  vergeMaterial.normalScale.set(.5,.5);
+  const vergeMaterial=lite
+   ? new THREE.MeshLambertMaterial({map:roadVerge().map,color:vergeTint,vertexColors:true})
+   : new THREE.MeshStandardMaterial({...roadVerge(),color:vergeTint,roughness:1,metalness:0,vertexColors:true});
+  if(!lite)vergeMaterial.normalScale.set(.5,.5);
   const verge=new THREE.Mesh(vergeGeometry,vergeMaterial);
   verge.name='Dirt road shoulders';
   verge.receiveShadow=true;
@@ -165,7 +172,10 @@ export function createRaceRoad(scene,{trackPoint,length,halfWidth=15,color=0x435
    }
   }
   if(!spots.length)continue;
-  const kerbs=new THREE.InstancedMesh(kerbGeometry,new THREE.MeshStandardMaterial({color:white?0xf1ece0:0xd0473f,roughness:.55,metalness:0}),spots.length);
+  const kerbMaterial=lite
+   ? new THREE.MeshLambertMaterial({color:white?0xf1ece0:0xd0473f})
+   : new THREE.MeshStandardMaterial({color:white?0xf1ece0:0xd0473f,roughness:.55,metalness:0});
+  const kerbs=new THREE.InstancedMesh(kerbGeometry,kerbMaterial,spots.length);
   spots.forEach((spot,i)=>{matrix.makeScale(1.35,.13,4.5);rotation.makeRotationY(spot.yaw);matrix.premultiply(rotation);matrix.setPosition(spot.p.x,spot.p.y+.065,spot.p.z);kerbs.setMatrixAt(i,matrix);});
   kerbs.name=white?'White kerb blocks':'Red kerb blocks';
   kerbs.castShadow=true;kerbs.receiveShadow=true;

@@ -1,5 +1,4 @@
 import icons from '../icons.js';
-import {flowSteps} from '../steps.js';
 import {COLOR_NAMES, canPlay, cardLabel, cardShort, isWild} from '../uno/deck.js';
 import {createGame, drawTurn, passTurn, playCard, topCard} from '../uno/game.js';
 import {chooseCard, chooseColor} from '../uno/ai.js';
@@ -39,7 +38,6 @@ export default function unoScreen(ctx) {
 
   return {
     html: `
-      ${flowSteps('play')}
       <header class="screen-head">
         <span class="kicker">${icons.cards} Pokémon UNO</span>
         <h1>Poké Ball card table</h1>

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {isPhone, simplifyMaterials} from './mobile-graphics.js';
 
 // The lobby shows the real JesseWorld rigs, not a drawing: the same GLB files
 // the game uses. Hair and cap follow the head bone of the modular charcoal rig.
@@ -130,10 +131,11 @@ function tintOutfit(body, look) {
 }
 
 export function createCharacterPreview(container, {onReady = () => {}, onError = () => {}} = {}) {
+  const mobile = isPhone();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
-  const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const renderer = new THREE.WebGLRenderer({antialias: !mobile, alpha: true, powerPreference: 'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.append(renderer.domElement);
 
@@ -228,6 +230,8 @@ export function createCharacterPreview(container, {onReady = () => {}, onError =
       }
 
       undo.push(tintOutfit(body, look));
+      // Phones use plain lit materials for the character and its outfit.
+      if (mobile) simplifyMaterials(rig);
 
       mixer = new THREE.AnimationMixer(body);
       const clip = gltf.animations.find(item => /idle/i.test(item.name)) || gltf.animations[0];
@@ -254,8 +258,14 @@ export function createCharacterPreview(container, {onReady = () => {}, onError =
   resize();
   frame(TARGET_HEIGHT.charcoal);
 
-  renderer.setAnimationLoop(() => {
-    const delta = Math.min(clock.getDelta(), 0.05);
+  // Phones draw the small preview at about 30 frames a second and skip it
+  // while the tab is hidden, which saves battery and keeps the page smooth.
+  let lastRender = 0;
+  renderer.setAnimationLoop(now => {
+    if (document.hidden) return;
+    if (mobile && now - lastRender < 32) return;
+    lastRender = now;
+    const delta = Math.min(clock.getDelta(), mobile ? 0.1 : 0.05);
     mixer?.update(delta);
     renderer.render(scene, camera);
   });

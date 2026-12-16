@@ -105,7 +105,7 @@ export default function racingScreen(ctx) {
               <button class="btn primary" type="button" id="race-go">${pendingIntent.startsWith('join:') ? `Join race ${ctx.esc(pendingIntent.slice(5).toUpperCase())}` : 'Host or join race'}</button>
               <button class="btn ghost" type="button" data-route="games">Back to Games</button>
             </div>
-            <p class="race-hint race-garage-hint">Solo race: you against 7 AI cars on the same track. Use the same controls as an online race.</p>
+            <p class="race-hint race-garage-hint">Solo race: you against 7 AI cars on the same track. Keyboard: arrow keys move between cars, track and buttons. Press Enter to choose.</p>
             <div class="race-wait" id="race-wait" hidden></div>
           </section>
           <div id="race-host" class="race-host" hidden></div>
@@ -167,6 +167,15 @@ export default function racingScreen(ctx) {
       const hudSpeed = q('#race-hud-speed');
       const hudBoost = q('#race-hud-boost');
       const touch = q('#race-touch');
+
+      // Desktop mode hides the phone touch buttons and lets the keyboard drive the menus.
+      const desktopMedia = typeof matchMedia === 'function' ? matchMedia('(hover: hover) and (pointer: fine)') : null;
+      const isDesktop = () => desktopMedia ? desktopMedia.matches : !(navigator.maxTouchPoints > 0);
+      function applyInputMode() {
+        const desktop = isDesktop();
+        root.classList.toggle('race-desktop', desktop);
+        if (touch) touch.hidden = desktop;
+      }
 
       let alive = true;
       let socket = null;
@@ -256,6 +265,7 @@ export default function racingScreen(ctx) {
         q('#race-result-title').textContent = '3D view stopped';
         q('#race-result-text').textContent = 'This device ran out of graphics memory. Close other tabs, then tap Back to garage.';
         q('#race-again').textContent = 'Back to garage';
+        if (isDesktop()) q('#race-again').focus({preventScroll: true});
       }
 
       function ensureView() {
@@ -291,6 +301,7 @@ export default function racingScreen(ctx) {
         q('#race-again').textContent = 'Race again';
         resultEl.hidden = false;
         hud.hidden = true;
+        if (isDesktop()) q('#race-again').focus({preventScroll: true});
       }
 
       function startSolo() {
@@ -551,6 +562,7 @@ export default function racingScreen(ctx) {
         q('#race-again').textContent = 'Race again';
         resultEl.hidden = false;
         hud.hidden = true;
+        if (isDesktop()) q('#race-again').focus({preventScroll: true});
       }
 
       function inputState() {
@@ -627,6 +639,88 @@ export default function racingScreen(ctx) {
           else if (alive) { pendingStart = true; openSocket(); }
         }, 350);
       }
+
+      // ---------- keyboard menu ----------
+      function focusItem(el) {
+        if (el) el.focus({preventScroll: false});
+      }
+
+      function menuItems() {
+        return Array.from(garage.querySelectorAll('button, select')).filter(el =>
+          !el.disabled && !el.closest('[hidden]') && el.getClientRects().length > 0);
+      }
+
+      function moveCar(delta) {
+        const index = RACE_CARS.findIndex(car => car.id === carId);
+        const next = RACE_CARS[(index + delta + RACE_CARS.length) % RACE_CARS.length];
+        chooseCar(next.id);
+        focusItem(root.querySelector(`.race-car-pick[data-car="${next.id}"]`));
+      }
+
+      function onGarageKey(event) {
+        if (garage.hidden) return;
+        const key = event.key;
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return;
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const car = target.closest('.race-car-pick');
+        if (car) {
+          event.preventDefault();
+          if (key === 'ArrowLeft' || key === 'ArrowRight') moveCar(key === 'ArrowRight' ? 1 : -1);
+          else if (key === 'ArrowDown') focusItem(trackSelect);
+          return;
+        }
+        if (target === trackSelect) {
+          event.preventDefault();
+          if (key === 'ArrowUp') {
+            focusItem(root.querySelector(`.race-car-pick[data-car="${carId}"]`));
+          } else if (key === 'ArrowDown') {
+            focusItem(menuItems().find(el => el.classList.contains('btn')) || null);
+          } else {
+            const index = RACE_TRACKS.findIndex(track => track.id === trackId);
+            const next = RACE_TRACKS[(index + (key === 'ArrowRight' ? 1 : -1) + RACE_TRACKS.length) % RACE_TRACKS.length];
+            trackSelect.value = next.id;
+            chooseTrack(next.id);
+          }
+          return;
+        }
+        const buttons = Array.from(garage.querySelectorAll('.race-garage-actions .btn')).filter(el => !el.hidden && !el.disabled);
+        const index = buttons.indexOf(target);
+        if (index >= 0) {
+          event.preventDefault();
+          if (key === 'ArrowLeft' || key === 'ArrowRight') {
+            focusItem(buttons[(index + (key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]);
+          } else if (key === 'ArrowUp') {
+            focusItem(trackSelect);
+          } else {
+            focusItem(root.querySelector(`.race-car-pick[data-car="${carId}"]`));
+          }
+        }
+      }
+
+      function onWindowMenuKey(event) {
+        if (garage.hidden || garage.contains(document.activeElement)) return;
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) return;
+        event.preventDefault();
+        focusItem(root.querySelector(`.race-car-pick[data-car="${carId}"]`) || menuItems()[0]);
+      }
+
+      function onResultKey(event) {
+        if (resultEl.hidden) return;
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        const buttons = Array.from(resultEl.querySelectorAll('button')).filter(el => !el.hidden && !el.disabled);
+        const index = buttons.indexOf(document.activeElement);
+        if (index < 0) return;
+        event.preventDefault();
+        const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+        focusItem(buttons[(index + delta + buttons.length) % buttons.length]);
+      }
+
+      garage.addEventListener('keydown', onGarageKey);
+      resultEl.addEventListener('keydown', onResultKey);
+      window.addEventListener('keydown', onWindowMenuKey);
+      applyInputMode();
+      desktopMedia?.addEventListener?.('change', applyInputMode);
 
       // ---------- page controls ----------
       root.querySelectorAll('.race-car-pick').forEach(button => {
@@ -753,6 +847,11 @@ export default function racingScreen(ctx) {
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('blur', onBlur);
+        window.removeEventListener('keydown', onWindowMenuKey);
+        garage.removeEventListener('keydown', onGarageKey);
+        resultEl.removeEventListener('keydown', onResultKey);
+        desktopMedia?.removeEventListener?.('change', applyInputMode);
+        root.classList.remove('race-desktop');
         touch.removeEventListener('pointerdown', onTouchStart);
         touch.removeEventListener('pointerup', onTouchEnd);
         touch.removeEventListener('pointercancel', onTouchEnd);

@@ -36,12 +36,21 @@ function loadBaked(name){
  return baked.get(name);
 }
 
-async function plant(scene,name,spots,maxTexture=0){
+async function plant(scene,name,spots,maxTexture=0,lite=false){
  const {parts,height,base}=await loadBaked(name);
  // Phones keep a small copy of the bark and leaf maps.
  if(maxTexture)for(const part of parts)for(const material of Array.isArray(part.material)?part.material:[part.material]){
   if(!material)continue;
   for(const key of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap'])if(material[key])material[key]=capTextureSize(material[key],maxTexture);
+ }
+ // Phones drop the normal map and PBR lighting on trees but keep the cut-out
+ // leaf and bark photos, so the forest still looks like the desktop forest.
+ if(lite)for(const part of parts){
+  const convert=material=>{
+   if(!material||!material.isMeshStandardMaterial)return material;
+   return new THREE.MeshLambertMaterial({map:material.map,color:material.color.clone(),alphaTest:material.alphaTest||.5,side:THREE.DoubleSide,transparent:material.transparent,opacity:material.opacity});
+  };
+  part.material=Array.isArray(part.material)?part.material.map(convert):convert(part.material);
  }
  const matrix=new THREE.Matrix4(),position=new THREE.Vector3(),scaling=new THREE.Vector3(),quaternion=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
  for(const part of parts){
@@ -66,12 +75,12 @@ async function plant(scene,name,spots,maxTexture=0){
 
 // Resolves with the number of trees added. The race starts without waiting, so
 // trees appear a moment after the ground.
-export async function plantRaceForest(scene,spots,{maxTexture=0}={}){
+export async function plantRaceForest(scene,spots,{maxTexture=0,lite=false}={}){
  const groups=new Map();
  for(const spot of spots){
   if(!groups.has(spot.file))groups.set(spot.file,[]);
   groups.get(spot.file).push(spot);
  }
- const counts=await Promise.all([...groups].map(([name,list])=>plant(scene,name,list,maxTexture).catch(()=>0)));
+ const counts=await Promise.all([...groups].map(([name,list])=>plant(scene,name,list,maxTexture,lite).catch(()=>0)));
  return counts.reduce((sum,count)=>sum+count,0);
 }
