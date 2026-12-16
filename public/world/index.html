@@ -258,6 +258,16 @@
 .battle-controls{flex:0 1 auto;display:grid;gap:7px;padding:9px max(9px,env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left));background:#081a24;border-top:1px solid #ffffff26;max-height:60dvh;overflow-y:auto;overscroll-behavior:contain}
 .battle-bar{display:flex;align-items:center;gap:8px;min-width:0}
 .battle-bar-title{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#93b9ad;white-space:nowrap;flex:0 0 auto}
+.battle-team-search{position:relative;display:flex;flex:0 1 170px;width:clamp(122px,26vw,190px);min-width:118px}
+.battle-team-search input{width:100%;min-height:36px;padding:5px 28px 5px 11px;border:1px solid #6f9aaa;border-radius:999px;background:#0d2731;color:#f6f0df;font:inherit;font-size:14px;line-height:1.1;outline:none}
+.battle-team-search input::placeholder{color:#9dbdb3}
+.battle-team-search input:focus{border-color:#ffe38c;box-shadow:0 0 0 2px #ffe38c33}
+.battle-team-search input::-webkit-search-cancel-button{display:none}
+.battle-team-search button{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:26px;height:26px;padding:0;border:0;border-radius:50%;background:#244955;color:#f6f0df;font:inherit;font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.battle-team-search button[hidden]{display:none}
+.battle-team-search button:focus-visible{outline:2px solid #ffe38c}
+.battle-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.battle-team-empty{grid-column:1/-1;align-self:center;margin:0;padding:8px 4px;color:#b9cdc5;font-size:11px;white-space:nowrap}
 .battle-team{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:6px;flex:1;min-width:0;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
 .battle-slot{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;gap:2px 5px;align-items:center;min-width:0;min-height:46px;padding:6px 7px 5px;border:1px solid #ffffff2a;border-radius:9px;background:#122c37;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .battle-slot.active{border-color:#ffe38c;background:#2f432c;box-shadow:0 0 0 2px #ffe38c44;opacity:1;cursor:default}
@@ -291,6 +301,9 @@
 .battle-moves .battle-recover{background:linear-gradient(145deg,#3b5c68,#253d49);border-color:#a9d3df}
 @media(max-width:560px){
  .battle-hud{gap:5px;padding-left:max(5px,env(safe-area-inset-left));padding-right:max(5px,env(safe-area-inset-right))}
+ .battle-bar{gap:5px}
+ .battle-team-search{flex:0 1 140px;width:clamp(112px,30vw,140px);min-width:108px}
+ .battle-team-search input{font-size:16px;min-height:38px;padding:5px 30px 5px 10px}
  .battle-foe-card,.battle-you-card{gap:2px;padding:5px 6px}
  .battle-nameplate strong{font-size:12px}
  .battle-hp{height:8px}
@@ -530,7 +543,7 @@ body.monster-battle-open #hud,body.monster-battle-open #cross,body.monster-battl
 }
 </style>
   <script src="/world/bridge.js?v=2"></script>
-<script type="module" crossorigin src="/assets/main-uQ0QcdD1.js"></script>
+  <script type="module" crossorigin src="/assets/main-DwQ2ArD2.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-B5Qt9EMX.js">
   <link rel="modulepreload" crossorigin href="/assets/split-screen-DPHmZJUf.js">
 </head><body>
