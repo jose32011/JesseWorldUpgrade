@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070a0e">
+  <meta name="description" content="Jesse Mechfall - a fast 3D third-person mech survival shooter. Hold the ruined plaza against endless waves.">
+  <title>Jesse Mechfall</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preload" as="image" href="assets/splash.jpg">
+  <link rel="preload" as="script" href="vendor/three.module.min.js" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=8">
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game" aria-label="Jesse Mechfall game area"></canvas>
+    <div id="grade" aria-hidden="true"></div>
+    <div id="hurtFlash" aria-hidden="true"></div>
+    <div id="crosshair" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+    <div id="hud" class="hidden" aria-label="Game status">
+      <div id="mpBoard" class="mp-board hidden" aria-label="Online arena score"></div>
+      <button id="mpLeaveHud" class="mp-hud-leave hidden" type="button">LEAVE ARENA</button>
+      <div id="mpRespawn" class="mp-respawn hidden" role="status" aria-live="polite"><b>MECH DESTROYED</b><span id="mpRespawnText">Redeploying…</span></div>
+      <div class="hud-top">
+        <div class="hud-brand">
+          <span class="brand-mark">JM</span>
+          <div>
+            <strong>ARENA 07</strong>
+            <span>RUINED PLAZA // SECTOR 4</span>
+          </div>
+        </div>
+
+        <div class="hud-wave">
+          <span class="hud-label">WAVE</span>
+          <strong id="hudWave">01</strong>
+          <div class="hud-wave-sub">HOSTILES <b id="hudEnemies">0</b></div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-score">
+            <span class="hud-label">SCORE</span>
+            <strong id="hudScore">000000</strong>
+            <small>BEST <b id="hudBest">000000</b></small>
+          </div>
+          <div class="hud-buttons">
+            <button id="btnPause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P)">
+              <span></span><span></span>
+            </button>
+            <button id="btnSoundHud" class="icon-btn text" type="button" aria-label="Toggle sound" title="Sound (M)">SFX</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="status-panel">
+          <div class="od-pill" id="odPill"><i>⚡</i> OVERDRIVE <b id="odTime">0.0</b>s</div>
+          <div class="stat-row">
+            <span class="hud-label">HULL<span class="hull-long"> INTEGRITY</span></span>
+            <span class="stat-val" id="hpText">100 / 100</span>
+          </div>
+          <div class="bar hp"><i id="hpFill"></i><span class="bar-seg"></span></div>
+          <div class="stat-row boost-row">
+            <span class="hud-label">BOOST</span>
+            <span class="stat-val" id="boostText">READY</span>
+          </div>
+          <div class="bar boost"><i id="boostFill"></i></div>
+          <button id="btnBarrier" class="ability-btn ready" type="button" aria-label="Electric barrier: blocks all damage for 30 seconds" aria-pressed="false">
+            <span class="ability-name"><i>⚡</i><span class="ability-long">ELECTRIC </span>BARRIER</span>
+            <span class="ability-state" id="barrierText">READY</span>
+          </button>
+          <div class="stat-row sprint-row">
+            <span class="hud-label">SPRINT</span>
+            <span class="stat-val" id="sprintText">READY</span>
+          </div>
+          <div class="bar sprint ready"><i id="sprintFill"></i></div>
+          <div id="flightWrap" class="hidden">
+            <div class="stat-row"><span class="hud-label">FLIGHT <em id="flyHint">HOLD F</em></span><span class="stat-val" id="flyText">READY</span></div>
+            <div class="bar flight"><i id="flyFill"></i></div>
+          </div>
+        </div>
+
+        <div class="hud-tips" id="hudTips">CLICK THE ARENA TO CAPTURE YOUR MOUSE</div>
+
+        <div class="hud-bottom-right">
+          <button id="weaponPanel" class="weapon-panel" type="button" aria-label="Change weapon" title="Change weapon (1-4 or Q)">
+            <div class="weapon-top">
+              <span class="hud-label">WEAPON <em id="weaponKeys">1–8 SWITCH</em></span>
+              <b id="weaponLv">MK 1</b>
+            </div>
+            <strong id="weaponName">PULSE RIFLE</strong>
+            <div class="bar weapon"><i id="weaponXp"></i></div>
+            <small id="weaponXpText">0 / 150 XP</small>
+            <small id="weaponPerk">DMG +0% · RATE +0%</small>
+          </button>
+          <div class="combo-panel" id="comboPanel">
+            <div class="combo-top">
+              <span class="hud-label">KILL COMBO</span>
+              <strong id="comboVal">×1</strong>
+            </div>
+            <div class="bar combo"><i id="comboFill"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="waveBanner" class="wave-banner" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <div id="touchUi" class="touch-ui" aria-hidden="true">
+      <div class="rotate-hint">ROTATE DEVICE FOR A BIGGER ARENA</div>
+      <div id="joystick" class="joystick">
+        <div id="sprintGauge" class="sprint-gauge ready" aria-hidden="true"><span>SPRINT</span><i><b id="sprintTouchFill"></b></i></div>
+        <div id="joyKnob" class="joy-knob"></div>
+      </div>
+      <div class="touch-actions">
+        <button id="btnTouchFly" class="touch-btn fly hidden" type="button">FLY</button>
+        <button id="btnTouchDash" class="touch-btn dash" type="button">BOOST</button>
+        <button id="btnTouchFire" class="touch-btn fire" type="button">FIRE</button>
+      </div>
+    </div>
+
+    <section id="menu" class="overlay overlay-menu">
+      <div class="menu-bg" aria-hidden="true"></div>
+      <div class="menu-content">
+        <div class="kicker"><i></i> MECH COMBAT SIMULATION // ARENA 07</div>
+        <h1 class="title">
+          <span>JESSE</span>
+          <span class="gold">MECHFALL</span>
+          <span class="title-sub">MECH ARENA</span>
+        </h1>
+        <p class="lede">Pilot Unit 12 from a third-person view. Pick your weapon in the mech bay, use the city blocks for cover, and hold the arena against every wave.</p>
+        <div class="menu-loadout" id="menuWeapon"></div>
+        <div class="menu-actions">
+          <button id="btnDeploy" class="btn btn-primary" type="button"><span>DEPLOY MECH</span><i>▶</i></button>
+          <button id="btnOnline" class="btn btn-ghost" type="button">ONLINE ARENA</button>
+          <button id="btnCustomize" class="btn btn-ghost" type="button">CUSTOMIZE BOT</button>
+          <button id="btnSoundMenu" class="btn btn-ghost" type="button" aria-pressed="true">SOUND: ON</button>
+        </div>
+        <div class="menu-foot">
+          <span>PILOT</span><b id="menuPilot">LV 1</b>
+          <span class="dot">•</span><span>COINS</span><b id="menuCoins">0</b>
+          <span class="dot">•</span><span>BEST SCORE</span><b id="menuBest">000000</b>
+          <span class="dot">•</span><span>P PAUSE</span>
+          <span class="dot">•</span><span>M SOUND</span>
+        </div>
+      </div>
+      <div class="menu-corner" aria-hidden="true">3D THIRD-PERSON COMBAT<br><b id="menuUnit">UNIT 07 // VANGUARD</b></div>
+    </section>
+
+    <section id="online" class="overlay overlay-dim overlay-online hidden" role="dialog" aria-modal="true" aria-labelledby="onlineTitle">
+      <div class="panel online-panel">
+        <div class="kicker center"><i></i> MULTIPLAYER ARENA <i></i></div>
+        <h2 id="onlineTitle" class="panel-title">ONLINE <span class="gold">ARENA</span></h2>
+        <p class="panel-copy" id="onlineHint">Create your pilot profile, set up your mech, then create or join an arena. Bots fill empty slots. First pilot to 10 kills wins.</p>
+        <div id="onlineConnect">
+          <div class="mp-profile" id="mpProfile">
+            <div class="mp-profile-head"><span class="hud-label">PILOT PROFILE</span><span id="mpProfileMeta" class="mp-profile-meta">STEP 1 OF 3</span></div>
+            <div id="mpProfileNew">
+              <label class="mp-field">PILOT NAME<input id="mpName" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Pilot"></label>
+              <button id="mpProfileCreate" class="btn btn-primary" type="button"><span>CREATE PROFILE</span><i>▶</i></button>
+              <p class="mp-hint" id="mpProfileHint">1. Create your pilot profile. 2. Customize and upgrade your mech. 3. Create or join an arena.</p>
+              <div class="mp-restore">
+                <button id="mpRestoreToggle" class="mp-link" type="button">RESTORE A SAVE CODE</button>
+                <div id="mpRestoreBox" class="mp-restore-box hidden">
+                  <input id="mpRestoreCode" class="mp-code" maxlength="20" placeholder="MF-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" aria-label="Save code">
+                  <button id="mpRestoreGo" class="btn btn-ghost" type="button">RESTORE</button>
+                </div>
+                <p class="mp-hint" id="mpRestoreMsg"></p>
+              </div>
+            </div>
+            <div id="mpProfileCard" class="mp-profile-card hidden">
+              <div class="mp-pilot-row">
+                <b id="mpProfileName">PILOT</b>
+                <span id="mpProfileLevel">LV 1</span>
+                <span id="mpProfileCoins">0 COINS</span>
+              </div>
+              <div class="bar mp-xp"><i id="mpXpFill"></i></div>
+              <div class="mp-profile-actions">
+                <button id="mpCustomize" class="btn btn-ghost" type="button">CUSTOMIZE MECH</button>
+                <button id="mpRenameToggle" class="mp-link" type="button">CHANGE NAME</button>
+                <span class="mp-hint" id="mpMechHint"></span>
+              </div>
+              <div id="mpRenameBox" class="mp-rename-box hidden">
+                <label class="mp-field">NEW PILOT NAME<input id="mpRenameInput" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Pilot"></label>
+                <div class="mp-rename-actions">
+                  <button id="mpRenameSave" class="btn btn-primary" type="button">SAVE NAME</button>
+                  <button id="mpRenameCancel" class="btn btn-ghost" type="button">CANCEL</button>
+                </div>
+              </div>
+              <div class="mp-save-row"><span class="hud-label">SAVE CODE</span><b id="mpSaveCode">----</b><button id="mpSaveCopy" class="mp-link" type="button">COPY</button></div>
+            </div>
+          </div>
+          <div id="mpArenas" class="hidden">
+            <div class="mp-row">
+              <button id="mpCreate" class="btn btn-primary" type="button"><span>CREATE ARENA</span><i>▶</i></button>
+              <input id="mpCode" class="mp-code" maxlength="6" placeholder="ARENA CODE" autocomplete="off" spellcheck="false" aria-label="Arena code">
+              <button id="mpJoin" class="btn btn-ghost" type="button">JOIN</button>
+            </div>
+            <div class="mp-list-head"><span class="hud-label">OPEN ARENAS</span><button id="mpRefresh" class="mp-link" type="button">REFRESH</button></div>
+            <ul id="mpRooms" class="mp-rooms"></ul>
+          </div>
+          <p id="mpStatus" class="mp-status" role="status" aria-live="polite"></p>
+        </div>
+        <div id="onlineRoom" class="hidden">
+          <div class="mp-code-row"><span class="hud-label">ARENA CODE</span><b id="mpCodeLabel">----</b><button id="mpCopy" class="btn btn-ghost" type="button">COPY INVITE LINK</button></div>
+          <p id="mpPhase" class="mp-phase">Waiting for pilots…</p>
+          <ul id="mpPlayers" class="mp-players"></ul>
+          <button id="mpStart" class="btn btn-primary" type="button"><span>DEPLOY ARENA</span><i>▶</i></button>
+          <p id="mpRoomHint" class="panel-copy mp-hint">Bots fill empty slots. Deploy whenever you are ready.</p>
+          <button id="mpLeave" class="btn btn-ghost" type="button">LEAVE ARENA</button>
+        </div>
+        <div class="panel-actions">
+          <button id="mpClose" class="btn btn-ghost" type="button">BACK TO MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="customize" class="overlay overlay-custom hidden" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+      <div class="custom-wrap">
+        <div class="custom-copy">
+          <div class="kicker"><i></i> MECH BAY // UNIT 07</div>
+          <h2 id="customTitle" class="custom-title">CUSTOMIZE <span class="gold">BOT</span></h2>
+          <p class="custom-lede">Choose your weapon, then parts, paint, accent, glow and hull ID. Arms change the arm armor. Body parts change the look only. A shield is a barrier: it blocks enemy shots from the front. Wings attach to the backpack. Earn coins in fights and spend them on mech upgrades. Buy the Jet Wings upgrade to fly with wings: hold F to fly and shoot in the air.</p>
+          <div class="custom-profile" id="customProfile">
+            <div class="custom-profile-row">
+              <span class="hud-label">PILOT</span><b id="cpName">NO PROFILE</b>
+              <span class="hud-label">LEVEL</span><b class="lv" id="cpLevel">1</b>
+              <span class="hud-label">COINS</span><b class="coins" id="cpCoins">0</b>
+              <span class="hud-label">SAVE CODE</span><b class="code" id="cpSaveCode">----</b>
+            </div>
+            <div class="bar mp-xp"><i id="cpXpFill"></i></div>
+            <small id="cpXpText">0 / 500 XP TO LEVEL 2</small>
+          </div>
+          <div class="upgrade-row">
+            <span class="hud-label">MECH UPGRADES<em>SPEND COINS TO UPGRADE YOUR BOT</em></span>
+            <div class="up-list" id="upList"></div>
+          </div>
+          <div class="custom-row">
+            <span class="hud-label">HULL PAINT</span>
+            <div class="swatches" id="swPaint"></div>
+          </div>
+          <div class="custom-row">
+            <span class="hud-label">ACCENT</span>
+            <div class="swatches" id="swAccent"></div>
+          </div>
+          <div class="custom-row">
+            <span class="hud-label">GLOW</span>
+            <div class="swatches" id="swGlow"></div>
+          </div>
+          <div class="custom-row">
+            <span class="hud-label">HULL ID</span>
+            <div class="id-list" id="idList"></div>
+          </div>
+          <div class="custom-grid">
+            <div class="custom-row"><span class="hud-label">HEAD</span><div class="chips" id="ptHead"></div></div>
+            <div class="custom-row"><span class="hud-label">BODY</span><div class="chips" id="ptBody"></div></div>
+            <div class="custom-row"><span class="hud-label">ARMS</span><div class="chips" id="ptArms"></div></div>
+            <div class="custom-row"><span class="hud-label">LEGS</span><div class="chips" id="ptLegs"></div></div>
+            <div class="custom-row"><span class="hud-label">SHIELD</span><div class="chips" id="ptShield"></div></div>
+            <div class="custom-row"><span class="hud-label">WEAPON KIT</span><div class="chips" id="ptKit"></div></div>
+            <div class="custom-row"><span class="hud-label">WINGS</span><div class="chips" id="ptWings"></div></div>
+          </div>
+          <div class="loadout custom-loadout" aria-label="Choose your weapon">
+            <div class="loadout-head">
+              <span class="hud-label">SELECT WEAPON</span>
+              <span class="loadout-hint">EARN XP WITH KILLS · UPGRADE TO MK 5</span>
+            </div>
+            <div class="loadout-list" id="loadoutList">
+              <button class="weapon-chip" type="button" data-weapon="pulse" title="Pulse Rifle: balanced twin carbines."><i class="wk">1 · BALANCED</i><b>PULSE RIFLE</b><span class="wlv">MK 1</span><em class="wxp"><i></i></em></button>
+              <button class="weapon-chip" type="button" data-weapon="scatter" title="Scatter Cannon: heavy buckshot for close range."><i class="wk">2 · CLOSE RANGE</i><b>SCATTER CANNON</b><span class="wlv">MK 1</span><em class="wxp"><i></i></em></button>
+              <button class="weapon-chip" type="button" data-weapon="rail" title="Rail Lance: long-range slug that pierces targets."><i class="wk">3 · LONG RANGE</i><b>RAIL LANCE</b><span class="wlv">MK 1</span><em class="wxp"><i></i></em></button>
+              <button class="weapon-chip" type="button" data-weapon="arc" title="Arc Repeater: rapid-fire rotary coils."><i class="wk">4 · RAPID FIRE</i><b>ARC REPEATER</b><span class="wlv">MK 1</span><em class="wxp"><i></i></em></button>
+              <button class="weapon-chip" type="button" data-weapon="minigun" title="Minigun: spins up to a storm of bullets."><i class="wk">5 · SPIN-UP</i><b>MINIGUN</b><span class="wlv">MK 1</span><em class="wxp"><i></i></em></button>
+              <button class="weapon-chip" type="button" data-weapon="rocket" title="Rocket Launcher: slow rockets with a big blast."><i class="wk">6 · EXPLOSIVE</i><b>ROCKET LAUNCHER</b><span class="wlv">MK 1</span><em class="wxp"><i></i></em></button>
+              <button class="weapon-chip" type="button" data-weapon="laser" title="Laser: instant beam that pierces enemies in a line."><i class="wk">7 · BEAM</i><b>LASER</b><span class="wlv">MK 1</span><em class="wxp"><i></i></em></button>
+              <button class="weapon-chip" type="button" data-weapon="sword" title="Sword: wide melee slash with heavy knockback."><i class="wk">8 · MELEE</i><b>SWORD</b><span class="wlv">MK 1</span><em class="wxp"><i></i></em></button>
+            </div>
+            <div class="loadout-info" id="loadoutInfo"></div>
+          </div>
+          <div class="custom-actions">
+            <button id="btnCustomDone" class="btn btn-primary" type="button"><span>SAVE &amp; BACK</span><i>▶</i></button>
+            <button id="btnCustomReset" class="btn btn-ghost" type="button">RESET</button>
+          </div>
+        </div>
+        <div class="custom-stage">
+          <canvas id="mechPreview" aria-label="Bot preview"></canvas>
+          <div class="custom-stage-tag">LIVE PREVIEW<b id="customName">VANGUARD // 07</b></div>
+          <div class="custom-stage-hint">DRAG TO TURN</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pause" class="overlay overlay-dim hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <div class="panel">
+        <div class="kicker center"><i></i> SIMULATION HOLD <i></i></div>
+        <h2 id="pauseTitle" class="panel-title">PAUSED</h2>
+        <p class="panel-copy">The arena waits. Take a breath, pilot.</p>
+        <div class="panel-actions">
+          <button id="btnResume" class="btn btn-primary" type="button"><span>RESUME</span><i>▶</i></button>
+          <button id="btnRestart" class="btn btn-ghost" type="button">RESTART RUN</button>
+          <button id="btnQuit" class="btn btn-ghost" type="button">ABORT TO MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="over" class="overlay overlay-dim overlay-over hidden" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+      <div class="panel">
+        <div class="kicker danger center"><i></i> MECH DESTROYED <i></i></div>
+        <h2 id="overTitle" class="panel-title">ARENA CLAIMS YOU</h2>
+        <p class="panel-copy" id="overCopy">Unit 12 is down. The arena remembers your score.</p>
+        <div class="result-grid">
+          <div><span>SCORE</span><b id="resScore">0</b></div>
+          <div><span>WAVE</span><b id="resWave">1</b></div>
+          <div><span>KILLS</span><b id="resKills">0</b></div>
+          <div><span>COINS</span><b id="resCoins">+0</b></div>
+          <div><span>BEST</span><b id="resBest">0</b></div>
+        </div>
+        <div id="newBest" class="new-best hidden">★ NEW BEST SCORE ★</div>
+        <div class="panel-actions">
+          <button id="btnRedeploy" class="btn btn-primary" type="button"><span>REDEPLOY</span><i>▶</i></button>
+          <button id="btnMenu" class="btn btn-ghost" type="button">BACK TO MENU</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="game.js?v=19"></script>
+</body>
+</html>
