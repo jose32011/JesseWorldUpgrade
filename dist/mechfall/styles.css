@@ -1179,6 +1179,12 @@ body.touch .wave-banner { top: 236px; }
   border: 2px solid rgba(125, 246, 255, 0.65);
 }
 .touch-btn.fly.down { filter: brightness(1.35); transform: scale(0.94); }
+/* Flight not unlocked yet: the button stays visible but dimmed. */
+.touch-btn.fly.locked {
+  color: rgba(223, 252, 255, 0.5);
+  background: rgba(19, 42, 60, 0.38);
+  border-color: rgba(125, 246, 255, 0.28);
+}
 
 .rotate-hint {
   display: none;

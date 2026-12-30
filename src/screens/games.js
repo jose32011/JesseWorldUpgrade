@@ -4,21 +4,86 @@ import {setWorldLaunch} from '../world-launch.js';
 import {initials} from '../profile-data.js';
 import {flowSteps} from '../steps.js';
 import {createLobby} from '../multiplayer.js';
-import {HORIZON_CHARACTERS, horizonCharacter, readHorizonCharacter, saveHorizonCharacter} from '../horizon-characters.js';
+import {
+  HORIZON_COLORS, HORIZON_CUSTOM_ID, HORIZON_FLAGS, HORIZON_HATS, HORIZON_OUTFITS,
+  DEFAULT_CUSTOM_STYLE, cleanHorizonCustom, readHorizonCustom,
+  saveHorizonCharacter, saveHorizonCustom,
+} from '../horizon-characters.js';
 
 // The game menu is the multiplayer entry flow:
 //   1. Select game  2. Select character  3. Host a table or select an open game to join.
 // Pokémon Horizon uses the same flow. Its character step lists Horizon trainers.
-const OWN_SCREENS = ['chess', 'uno', 'snakes', 'monopoly', 'yugioh', 'racing', 'horizon'];
-const SHARED_WORLD = ['jesse-craft', 'mechfall'];
+const OWN_SCREENS = ['chess', 'pokechess', 'uno', 'snakes', 'monopoly', 'yugioh', 'racing', 'horizon'];
+const SHARED_WORLD = ['jesse-craft'];
 const MAX_SEATS = {uno: 2, snakes: 2, yugioh: 2, monopoly: 8};
 const DEFAULT_LOOK = {avatar: 'charcoal', avatarHair: 'curly', avatarCap: 'none', outfitTop: '#ffffff', outfitBottom: '#ffffff'};
+
+// A small 2D preview of the Horizon trainer style. The game draws the real
+// 3D model from the same fields.
+function horizonPreviewSvg(style) {
+  const s = {...DEFAULT_CUSTOM_STYLE, ...style};
+  const skin = s.skin, hair = s.hair, top = s.top, shirt = s.shirt, pants = s.pants, shoe = s.shoe, accent = s.accent;
+  const hatColor = s.hatColor || accent;
+  const longHair = s.hairLong ? `<rect x="34" y="34" width="12" height="36" rx="6" fill="${hair}"/><rect x="74" y="34" width="12" height="36" rx="6" fill="${hair}"/>` : '';
+  const glasses = s.glasses ? `<g fill="none" stroke="#2a2c30" stroke-width="2.4"><rect x="46" y="32" width="12" height="9" rx="2"/><rect x="62" y="32" width="12" height="9" rx="2"/><path d="M58 36h4"/></g>` : '';
+  const eyes = s.glasses ? '' : `<circle cx="52" cy="36" r="1.9" fill="#2a2430"/><circle cx="68" cy="36" r="1.9" fill="#2a2430"/>`;
+  let hat = '';
+  if (s.hat === 'cap') hat = `<path d="M40 26 Q60 6 80 26 Z" fill="${hatColor}"/><rect x="76" y="24" width="22" height="6" rx="3" fill="${hatColor}"/><circle cx="60" cy="15" r="3" fill="${accent}"/>`;
+  else if (s.hat === 'brim') hat = `<rect x="34" y="22" width="52" height="7" rx="3.5" fill="${hatColor}"/><path d="M48 22 Q60 4 72 22 Z" fill="${hatColor}"/><rect x="48" y="18" width="24" height="5" fill="${accent}"/>`;
+  else if (s.hat === 'bucket') hat = `<path d="M48 8 Q60 4 72 8 L74 24 H46 Z" fill="${hatColor}"/><rect x="36" y="22" width="48" height="6" rx="3" fill="${hatColor}"/>`;
+  else if (s.hat === 'straw') hat = `<ellipse cx="60" cy="24" rx="30" ry="6" fill="${hatColor}"/><path d="M48 23 Q60 5 72 23 Z" fill="${hatColor}"/><rect x="48" y="19" width="24" height="4" fill="${accent}"/>`;
+  else if (s.hat === 'headband') hat = `<rect x="40" y="22" width="40" height="7" rx="3" fill="${hatColor}"/><rect x="78" y="24" width="12" height="4" rx="2" fill="${hatColor}"/><rect x="84" y="27" width="10" height="4" rx="2" fill="${hatColor}"/>`;
+  else if (s.hat === 'beanie') hat = `<path d="M40 28 Q40 6 60 6 Q80 6 80 28 Z" fill="${hatColor}"/><rect x="40" y="24" width="40" height="7" rx="3" fill="${accent}"/>`;
+  const sleeves = s.outfit === 'tee'
+    ? `<rect x="22" y="52" width="13" height="22" rx="6" fill="${top}"/><rect x="22" y="74" width="13" height="24" rx="6" fill="${skin}"/><rect x="85" y="52" width="13" height="22" rx="6" fill="${top}"/><rect x="85" y="74" width="13" height="24" rx="6" fill="${skin}"/>`
+    : `<rect x="22" y="52" width="13" height="46" rx="6" fill="${top}"/><rect x="85" y="52" width="13" height="46" rx="6" fill="${top}"/>`;
+  const handColor = s.gloves ? (s.glovesColor || '#20252c') : skin;
+  const hands = `<circle cx="28.5" cy="101" r="6" fill="${handColor}"/><circle cx="91.5" cy="101" r="6" fill="${handColor}"/>`;
+  const lowerLegs = s.shorts ? skin : pants;
+  const longCoat = s.outfit === 'coat' || s.outfit === 'robe' ? `<rect x="34" y="88" width="52" height="18" rx="5" fill="${top}"/>` : '';
+  const openFront = s.outfit === 'jacket' || s.outfit === 'coat' || s.outfit === 'hoodie';
+  const vest = s.outfit === 'vest';
+  const chest = `
+    <rect x="36" y="48" width="48" height="48" rx="10" fill="${vest ? shirt : top}"/>
+    ${vest ? `<rect x="36" y="48" width="12" height="48" rx="5" fill="${top}"/><rect x="72" y="48" width="12" height="48" rx="5" fill="${top}"/>` : ''}
+    <rect x="51" y="48" width="18" height="30" fill="${shirt}"/>
+    ${openFront ? `<rect x="49" y="48" width="3" height="44" fill="${accent}"/><rect x="68" y="48" width="3" height="44" fill="${accent}"/>` : ''}
+    ${s.sash ? `<path d="M36 56 L84 78 L84 88 L36 66 Z" fill="${accent}"/>` : ''}
+    ${s.belt ? `<rect x="36" y="86" width="48" height="7" fill="${shoe}"/>` : ''}
+    ${s.pendant ? `<circle cx="60" cy="62" r="4" fill="#9ff4ff" stroke="#2e2620" stroke-width="1.5"/>` : ''}`;
+  const packColor = s.packColor || '#c58b3f';
+  const backpack = s.backpack ? `<rect x="26" y="50" width="9" height="38" rx="4" fill="${packColor}"/><rect x="85" y="50" width="9" height="38" rx="4" fill="${packColor}"/>` : '';
+  const satchel = s.satchel ? `<rect x="24" y="82" width="18" height="16" rx="4" fill="${accent}"/>` : '';
+  return `<svg viewBox="0 0 120 160" role="img" aria-label="Trainer preview">
+    <ellipse cx="60" cy="152" rx="30" ry="6" fill="rgba(0,0,0,.28)"/>
+    ${backpack}
+    ${longHair}
+    <rect x="45" y="92" width="13" height="28" rx="5" fill="${pants}"/>
+    <rect x="62" y="92" width="13" height="28" rx="5" fill="${pants}"/>
+    <rect x="45" y="116" width="13" height="12" fill="${lowerLegs}"/>
+    <rect x="62" y="116" width="13" height="12" fill="${lowerLegs}"/>
+    <rect x="43" y="126" width="17" height="12" rx="5" fill="${shoe}"/>
+    <rect x="60" y="126" width="17" height="12" rx="5" fill="${shoe}"/>
+    ${longCoat}
+    ${chest}
+    <rect x="55" y="42" width="10" height="9" fill="${skin}"/>
+    <circle cx="60" cy="32" r="19" fill="${skin}"/>
+    <path d="M41 31 Q42 11 60 11 Q78 11 79 31 Q72 22 60 22 Q48 22 41 31 Z" fill="${hair}"/>
+    ${eyes}
+    ${glasses}
+    ${hat}
+    ${sleeves}
+    ${hands}
+    ${satchel}
+  </svg>`;
+}
 
 export default function gamesScreen(ctx) {
   const choice = readChoice();
   let selectedId = choice?.gameId || null;
   let playerId = ctx.active()?.id || null;
-  let horizonCharId = readHorizonCharacter().id;
+  let horizonCharId = HORIZON_CUSTOM_ID;
+  let horizonDraft = null;
   let step = 1;
   let alive = true;
   let lobby = null;
@@ -36,7 +101,7 @@ export default function gamesScreen(ctx) {
       </span>
       <h3>${ctx.esc(game.name)}</h3>
       <p>${ctx.esc(game.blurb)}</p>
-      <span class="go">Host or join ${icons.arrow}</span>
+      <span class="go">${game.id === 'mechfall' ? 'Open Mechfall' : 'Host or join'} ${icons.arrow}</span>
     </button>`;
 
   return {
@@ -120,6 +185,13 @@ export default function gamesScreen(ctx) {
           const picked = event.target.closest('button[data-game]');
           if (!picked) return;
           selectedId = picked.dataset.game;
+          // Mechfall has its own title menu. Go straight there: no character
+          // pick and no host/join step.
+          if (selectedId === 'mechfall') {
+            saveChoice('mechfall', 'solo');
+            ctx.go('mechfall');
+            return;
+          }
           step = 2;
           paint();
         });
@@ -132,6 +204,11 @@ export default function gamesScreen(ctx) {
         if (!game) {
           step = 1;
           paint();
+          return;
+        }
+        if (game.id === 'mechfall') {
+          saveChoice('mechfall', 'solo');
+          ctx.go('mechfall');
           return;
         }
 
@@ -155,33 +232,102 @@ export default function gamesScreen(ctx) {
         }
 
         if (game.id === 'horizon') {
-          const chosen = horizonCharacter(horizonCharId);
+          // Horizon has no preset characters. The player creates their own
+          // trainer here and sees the live preview while they pick the look.
+          const custom = readHorizonCustom();
+          if (!horizonDraft) horizonDraft = cleanHorizonCustom(custom || {name: '', style: DEFAULT_CUSTOM_STYLE});
+          const draft = horizonDraft;
           zone.innerHTML = `
-            ${stepHead('Select character', 'Pick the Pokémon Horizon trainer you play as. Every trainer starts with Sprigatito.')}
-            <div class="player-list">
-              ${HORIZON_CHARACTERS.map(character => `
-                <button class="player-pick" type="button" data-horizon="${character.id}" aria-pressed="${character.id === chosen.id}">
-                  <span class="player-pick-face" aria-hidden="true">${ctx.esc(character.name.trim().charAt(0).toUpperCase())}</span>
-                  <span class="player-pick-text">
-                    <b>${ctx.esc(character.name)}</b>
-                    <small>${ctx.esc(character.role)} · Sprigatito</small>
-                  </span>
-                  <span class="go">${icons.arrow}</span>
-                </button>`).join('')}
+            ${stepHead('Create your Horizon trainer', 'Choose a name, outfit and colours. This trainer is your Pokémon Horizon character and is saved in this browser.')}
+            <div class="hz-creator">
+              <div class="hz-creator-preview">
+                <div id="hz-preview" class="hz-preview">${horizonPreviewSvg(draft.style)}</div>
+                <small>Live preview</small>
+              </div>
+              <div class="hz-creator-form">
+                <label class="field">
+                  <span>Trainer name</span>
+                  <input id="hz-name" type="text" maxlength="16" placeholder="Type a name" autocomplete="nickname" value="${ctx.esc(draft.name === 'My Trainer' ? '' : draft.name)}" />
+                </label>
+                <div class="field">
+                  <span class="label">Outfit</span>
+                  <div class="chip-set" id="hz-outfit">
+                    ${Object.entries(HORIZON_OUTFITS).map(([id, label]) =>
+                      `<button class="chip" type="button" data-outfit="${id}" aria-pressed="${draft.style.outfit === id}">${ctx.esc(label)}</button>`).join('')}
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="label">Hat</span>
+                  <div class="chip-set" id="hz-hat">
+                    ${Object.entries(HORIZON_HATS).map(([id, label]) =>
+                      `<button class="chip" type="button" data-hat="${id}" aria-pressed="${draft.style.hat === id}">${ctx.esc(label)}</button>`).join('')}
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="label">Colours</span>
+                  <div class="color-row" id="hz-colors">
+                    ${Object.entries(HORIZON_COLORS).map(([key, label]) =>
+                      `<label><input type="color" data-color="${key}" value="${ctx.esc(draft.style[key] || '#ffffff')}" /> ${ctx.esc(label)}</label>`).join('')}
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="label">Extra gear</span>
+                  <div class="chip-set" id="hz-flags">
+                    ${Object.entries(HORIZON_FLAGS).map(([key, label]) =>
+                      `<button class="chip" type="button" data-flag="${key}" aria-pressed="${Boolean(draft.style[key])}">${ctx.esc(label)}</button>`).join('')}
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="step-nav">
-              <button class="btn ghost" type="button" id="back">${icons.arrow} Back</button>
+              <button class="btn ghost" type="button" id="hz-cancel">${icons.arrow} Back</button>
+              <button class="btn primary" type="button" id="hz-save">${icons.check} Save trainer and continue</button>
             </div>`;
-          zone.querySelectorAll('button[data-horizon]').forEach(button => {
-            button.addEventListener('click', () => {
-              horizonCharId = button.dataset.horizon;
-              saveHorizonCharacter(horizonCharId);
-              step = 3;
-              paint();
+
+          const preview = zone.querySelector('#hz-preview');
+          const nameInput = zone.querySelector('#hz-name');
+          const refreshPreview = () => { preview.innerHTML = horizonPreviewSvg(draft.style); };
+          zone.querySelectorAll('#hz-outfit .chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+              draft.style.outfit = chip.dataset.outfit;
+              zone.querySelectorAll('#hz-outfit .chip').forEach(item => item.setAttribute('aria-pressed', String(item === chip)));
+              refreshPreview();
             });
           });
-          zone.querySelector('#back').addEventListener('click', () => {
+          zone.querySelectorAll('#hz-hat .chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+              draft.style.hat = chip.dataset.hat;
+              zone.querySelectorAll('#hz-hat .chip').forEach(item => item.setAttribute('aria-pressed', String(item === chip)));
+              refreshPreview();
+            });
+          });
+          zone.querySelectorAll('#hz-flags .chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+              const key = chip.dataset.flag;
+              draft.style[key] = !draft.style[key];
+              chip.setAttribute('aria-pressed', String(draft.style[key]));
+              refreshPreview();
+            });
+          });
+          zone.querySelectorAll('#hz-colors input[data-color]').forEach(input => {
+            input.addEventListener('input', () => {
+              draft.style[input.dataset.color] = input.value;
+              refreshPreview();
+            });
+          });
+          nameInput.addEventListener('input', () => { draft.name = nameInput.value; });
+          zone.querySelector('#hz-cancel').addEventListener('click', () => {
+            horizonDraft = null;
             step = 1;
+            paint();
+          });
+          zone.querySelector('#hz-save').addEventListener('click', () => {
+            const saved = saveHorizonCustom({name: nameInput.value.trim() || 'My Trainer', style: draft.style});
+            horizonCharId = HORIZON_CUSTOM_ID;
+            saveHorizonCharacter();
+            horizonDraft = null;
+            ctx.toast(`${saved.name} is ready for Pokémon Horizon.`);
+            step = 3;
             paint();
           });
           return;
@@ -226,6 +372,10 @@ export default function gamesScreen(ctx) {
         stopLobby();
         saveChoice(game.id, 'online');
         ctx.toast(`Hosting ${game.name}…`);
+        if (game.id === 'mechfall') {
+          ctx.go('mechfall');
+          return;
+        }
         if (game.id === 'horizon') {
           // Horizon hosts by joining a fresh room code. The room then shows in
           // the open games list for other trainers to join.
@@ -277,11 +427,13 @@ export default function gamesScreen(ctx) {
               enabled: true,
             });
           }
-        } else if (game.id === 'chess') {
+        } else if (game.id === 'chess' || game.id === 'pokechess') {
           rows.push({
-            key: 'chess',
-            name: 'Chess table',
-            small: 'First trainer is White, second trainer is Black.',
+            key: game.id,
+            name: game.id === 'pokechess' ? 'Pokémon Chess table' : 'Chess table',
+            small: game.id === 'pokechess'
+              ? 'Walking Pokémon pieces from PokéAPI. First trainer is White, second is Black.'
+              : 'First trainer is White, second trainer is Black.',
             badge: '2 seats',
             label: 'Join',
             enabled: true,

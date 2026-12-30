@@ -545,14 +545,23 @@ function probeGpuName() {
   } catch (err) { return ''; }
 }
 const lowGpu = /microsoft basic render|llvmpipe|swiftshader|software/i.test(probeGpuName());
-const PIXEL_CAP = 1.6;
-const RENDER_MIN = 0.7;
+// Phones and tablets: start with a lighter profile so the game runs smoothly on small GPUs.
+// The adaptive loop below still lowers the resolution further if the frame rate stays low.
+const touchDevice = (function () {
+  try {
+    return (navigator.maxTouchPoints || 0) > 0 &&
+      !!(window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches));
+  } catch (err) { return false; }
+})();
+const liteGpu = lowGpu || touchDevice;
+const PIXEL_CAP = touchDevice ? 1.25 : 1.6;
+const RENDER_MIN = touchDevice ? 0.6 : 0.7;
 let shadowsOn = true;
 let slowSamples = 0;
 let fastSamples = 0;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowGpu, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !liteGpu, powerPreference: 'high-performance' });
 } catch (err) {
   const lede = document.querySelector('.lede');
   if (lede) lede.textContent = 'This game needs WebGL. Enable hardware acceleration or use a newer browser.';
@@ -562,7 +571,7 @@ try {
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_CAP));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = lowGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = liteGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.22;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1258,7 +1267,7 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffd6a8, 3.4);
 sun.position.set(-33, 46, 21);
 sun.castShadow = true;
-const SHADOW_SIZE = 2048;
+const SHADOW_SIZE = liteGpu ? 1024 : 2048;
 sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
 // The shadow box follows the player (see updateCamera), so it stays tight and sharp
 // over the big arena. 2048 texels over 60 units is about 3 cm per texel.
@@ -1359,7 +1368,7 @@ function addRoofDetails(grp, w, d, h, ni, variant) {
   const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.12, d + 0.04), roofMat);
   cap.position.y = h + 0.04; grp.add(cap);
   // Mechanical plant: AC boxes with a glowing vent strip
-  const plantN = lowGpu ? 1 : 2 + (variant % 2);
+  const plantN = liteGpu ? 1 : 2 + (variant % 2);
   for (let k = 0; k < plantN; k++) {
     const uw = w * erand(0.16, 0.34), ud = d * erand(0.16, 0.32), uh = erand(0.6, 1.5);
     const u = new THREE.Mesh(new THREE.BoxGeometry(uw, uh, ud), cityMetal);
@@ -1526,7 +1535,7 @@ function addFarTower(angle, radius, w, d, h, fi, spire, beacon) {
   scene.add(grp);
   return grp;
 }
-const farN = lowGpu ? 16 : 26;
+const farN = liteGpu ? 16 : 26;
 for (let i = 0; i < farN; i++) {
   const a = (i / farN) * TAU + erand(-0.08, 0.08);
   const radius = erand(PLATFORM_R + 42, PLATFORM_R + 86);
@@ -1534,7 +1543,7 @@ for (let i = 0; i < farN; i++) {
   addFarTower(a, radius, erand(11, 19), erand(11, 19), h, i, i % 2 === 0, i % 3 === 0);
 }
 // Landmark megatowers in the haze
-const megaN = lowGpu ? 3 : 5;
+const megaN = liteGpu ? 3 : 5;
 for (let i = 0; i < megaN; i++) {
   const a = (i / megaN) * TAU + 0.5 + erand(-0.15, 0.15);
   const radius = erand(PLATFORM_R + 96, PLATFORM_R + 122);
@@ -2873,6 +2882,8 @@ const barBruteMat = new THREE.SpriteMaterial({ map: barTex, color: 0xff5b3a, dep
 barBgMat.userData.shared = true; barEnemyMat.userData.shared = true; barBruteMat.userData.shared = true;
 
 // Bullet look per weapon and side (cached, shared materials per style).
+// Tapered tail behind each shot so a bullet reads as a tracer, not a floating ball.
+const bulletTailGeo = new THREE.ConeGeometry(1, 1, 8, 1, true);
 const bulletStyles = new Map();
 function bulletStyle(o) {
   if (o.od) return { core: bulletMats.odCore, glow: bulletMats.odGlow, coreScale: 0.14, coreLen: 0.42, glowScale: 1.35 };
@@ -2981,11 +2992,17 @@ function fireLaser(st, ox, oy, oz, dx, dy, dz, dmg, color, pierce) {
   hits.sort((a, b) => a.along - b.along);
   if (hits.length) end = Math.min(MAXD, hits[hits.length - 1].along);
   const ex2 = ox + dx * end, ey2 = oy + dy * end, ez2 = oz + dz * end;
-  spawnBeam(ox, oy, oz, ex2, ey2, ez2, color, 0.17, 0.2, true);
-  spawnBeam(ox, oy, oz, ex2, ey2, ez2, 0xffffff, 0.065, 0.13, true);
-  addFlash(ox, oy, oz, 1.6, color, 0.09);
-  addFlash(ex2, ey2, ez2, 1.7, color, 0.1);
-  addSparks(ex2, ey2, ez2, 5, color, 0.9, -dx * 2, 0.5, -dz * 2);
+  // Start just ahead of the emitter lens. Three layers: soft glow, beam and white-hot core.
+  const bx = ox + dx * 0.35, by = oy + dy * 0.35, bz = oz + dz * 0.35;
+  spawnBeam(bx, by, bz, ex2, ey2, ez2, color, 0.42, 0.26, true);
+  spawnBeam(bx, by, bz, ex2, ey2, ez2, color, 0.19, 0.28, true);
+  spawnBeam(bx, by, bz, ex2, ey2, ez2, 0xffffff, 0.075, 0.22, true);
+  addFlash(ox, oy, oz, 1.9, color, 0.09);
+  addFlash(ex2, ey2, ez2, 2.1, color, 0.11);
+  addFlash(ex2, ey2, ez2, 1.1, 0xffffff, 0.08);
+  addRing(ex2, Math.max(0.25, ey2), ez2, 0.35, 2.3, 0.26, color, 0.85);
+  addRing(ex2, Math.max(0.25, ey2), ez2, 0.3, 1.25, 0.18, 0xffffff, 0.8);
+  addSparks(ex2, ey2, ez2, 7, color, 1.0, -dx * 2, 0.5, -dz * 2);
   let dm = dmg, n = 0;
   for (const h of hits) {
     if (n > pierce) break;
@@ -3078,8 +3095,15 @@ function spawnBullet(x, y, z, vx, vy, vz, o) {
     const core = new THREE.Mesh(sphereGeo, style.core);
     core.scale.set(style.coreScale, style.coreScale, style.coreLen);
     const glow = new THREE.Sprite(style.glow);
-    glow.scale.set(style.glowScale, style.glowScale, 1);
+    glow.scale.set(style.glowScale * 1.12, style.glowScale * 1.12, 1);
     g.add(core); g.add(glow);
+    // Tapered energy tail behind the shot (tip points back along -Z).
+    const tail = new THREE.Mesh(bulletTailGeo, style.core);
+    const tailLen = style.coreLen * 2.3;
+    tail.rotation.x = -HALF_PI;
+    tail.position.z = -tailLen * 0.5 - style.coreLen * 0.25;
+    tail.scale.set(style.coreScale * 1.05, tailLen, style.coreScale * 1.05);
+    g.add(tail);
     if (o.wkey === 'rail') {
       // Rail lance: a thinner white-hot needle ahead of the violet slug.
       const tip = new THREE.Mesh(sphereGeo, style.core);
@@ -3096,7 +3120,8 @@ function spawnBullet(x, y, z, vx, vy, vz, o) {
   bullets.push({
     x, y, z, vx, vy, vz, life: o.life, r: o.r, dmg: o.dmg, friendly: !!o.friendly, mesh: g,
     wkey: o.wkey || 'pulse', pierce: !!o.pierce, pierceLeft: o.pierce ? (o.pierceCount || 2) : 0, hitSet: o.pierce ? new Set() : null,
-    rocket: !!o.rocket, splash: o.splash || 0, splashR: o.splashR || 2.5, trail: 0, flame, flameCore
+    rocket: !!o.rocket, splash: o.splash || 0, splashR: o.splashR || 2.5, trail: 0, flame, flameCore, ghost: !!o.ghost,
+    trailColor: style.glow && style.glow.color ? style.glow.color.getHex() : 0xffffff
   });
 }
 
@@ -4355,6 +4380,21 @@ function updateBullets(dt) {
         b.trail = 0.03;
         addFlash(b.x, b.y, b.z, 1.15, b.friendly ? 0xc39bff : 0xff5a9a, 0.055);
       }
+    } else if (b.friendly) {
+      // Faint glow streak behind every friendly shot.
+      b.trail -= dt;
+      if (b.trail <= 0) {
+        b.trail = 0.05;
+        addFlash(b.x - b.vx * 0.014, b.y - b.vy * 0.014, b.z - b.vz * 0.014, 0.62, b.trailColor, 0.09);
+      }
+    }
+    if (b.ghost) {
+      // Online tracers are visuals only: the arena server resolves the hits.
+      if (b.life <= 0) {
+        if (b.rocket) rocketBlast(b);
+        scene.remove(b.mesh); bullets.splice(i, 1);
+      }
+      continue;
     }
     let dead = b.life <= 0;
 
@@ -4820,7 +4860,10 @@ function updateHud() {
   const hasWings = wingsEquipped(), hasWingUp = flightLv() >= 1;
   const flyShow = flyOn || hasWings || hasWingUp;
   hudClass(ui.flightWrap, 'hidden', !flyShow);
-  hudClass(ui.btnTouchFly, 'hidden', !flyOn);
+  // The FLY touch button is always there in touch mode. While flight is still locked
+  // it shows dimmed and a tap tells the player what is needed to unlock it.
+  hudClass(ui.btnTouchFly, 'hidden', !touchMode);
+  hudClass(ui.btnTouchFly, 'locked', !flyOn);
   if (flyShow && ui.flyFill) {
     const fp = clamp(p.flyFuel, 0, 1);
     ui.flyFill.style.transform = 'scaleX(' + fp.toFixed(3) + ')';
@@ -5320,6 +5363,10 @@ if (ui.btnTouchFly) {
   ui.btnTouchFly.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     enableTouchMode();
+    if (!flightUnlocked()) {
+      showToast(wingsEquipped() ? 'BUY JET WINGS LV 1 IN MECH UPGRADES TO FLY' : 'EQUIP WINGS IN THE MECH BAY + BUY JET WINGS LV 1 TO FLY', 'amber');
+      return;
+    }
     touchFly = true; ui.btnTouchFly.classList.add('down');
     try { ui.btnTouchFly.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   });
@@ -5693,8 +5740,45 @@ function mpReceiveEvent(ev) {
     const w = WEAPONS[ev.wkey] || WEAPONS.pulse;
     const from = ev.from || {}, to = ev.to || {};
     const self = ev.shooterId === online.selfId;
-    spawnBeam(from.x, from.y, from.z, to.x, to.y, to.z, ev.color || w.color, ev.width || 0.16, 0.12, self);
-    if (!self) addFlash(from.x, from.y, from.z, w.flash * 0.9, ev.color || w.glow, 0.07);
+    const color = ev.color || w.color;
+    const dx = (to.x || 0) - (from.x || 0), dy = (to.y || 0) - (from.y || 0), dz = (to.z || 0) - (from.z || 0);
+    const dist = Math.hypot(dx, dy, dz);
+    if (w.melee) {
+      // The shooter draws the sword arcs locally. Other pilots see them here.
+      if (!self) {
+        const view = mpViews.get(ev.shooterId);
+        if (view) {
+          const range = (w.range || 4.3) + 0.35;
+          spawnSlash(view.x, view.z, view.yaw, range, color, 1, view.y + 2.25);
+          spawnSlash(view.x, view.z, view.yaw, range, color, -1, view.y + 2.25);
+        }
+      }
+      return;
+    }
+    if (dist < 0.01) return;
+    const ux = dx / dist, uy = dy / dist, uz = dz / dist;
+    if (w.beam) {
+      // Laser: the same three-layer beam and impact burst as solo play.
+      const bx = from.x + ux * 0.35, by = from.y + uy * 0.35, bz = from.z + uz * 0.35;
+      spawnBeam(bx, by, bz, to.x, to.y, to.z, color, 0.42, 0.26, true);
+      spawnBeam(bx, by, bz, to.x, to.y, to.z, color, 0.19, 0.28, true);
+      spawnBeam(bx, by, bz, to.x, to.y, to.z, 0xffffff, 0.075, 0.22, true);
+      addFlash(from.x, from.y, from.z, 1.9, color, 0.09);
+      addFlash(to.x, to.y, to.z, 2.1, color, 0.11);
+      addFlash(to.x, to.y, to.z, 1.1, 0xffffff, 0.08);
+      addRing(to.x, Math.max(0.25, to.y), to.z, 0.35, 2.3, 0.26, color, 0.85);
+      addRing(to.x, Math.max(0.25, to.y), to.z, 0.3, 1.25, 0.18, 0xffffff, 0.8);
+      addSparks(to.x, to.y, to.z, 7, color, 1.0, -ux * 2, 0.5, -uz * 2);
+      return;
+    }
+    // Bullet weapons: a fast tracer with the same look as solo shots.
+    const speed = w.speed || 36;
+    spawnBullet(from.x, from.y, from.z, ux * speed, uy * speed, uz * speed, {
+      wkey: ev.wkey, friendly: true, ghost: true, dmg: 0, r: 0.06,
+      life: Math.max(0.04, Math.min(w.bulletLife || 2.4, dist / speed)),
+      rocket: !!w.rocket, splash: 0, splashR: w.splashR
+    });
+    addFlash(from.x, from.y, from.z, w.flash * 0.9, color, 0.07);
     return;
   }
   if (ev.kind === 'hit') {
@@ -5757,6 +5841,7 @@ function updateOnline(dt) {
   updateAmbient(dt);
   if (player) updatePlayer(dt);
   updateMpViews(dt);
+  updateBullets(dt);
   updateBeams(dt);
   updateParticles(dt);
   shake = Math.max(0, shake - dt * 26) * Math.exp(-3.6 * dt);
@@ -6047,12 +6132,14 @@ function frame(now) {
     perfAcc += dt; perfFrames++;
     if (perfAcc >= 1.0) {
       const avg = perfAcc / perfFrames; perfAcc = 0; perfFrames = 0;
-      if (avg > 1 / 45 && renderScale > RENDER_MIN) {
-        renderScale = Math.max(RENDER_MIN, renderScale - 0.08); applyRenderSize(); slowSamples = 0; fastSamples = 0;
+      const dropAt = touchDevice ? 1 / 50 : 1 / 45;
+      const floorAt = touchDevice ? 1 / 42 : 1 / 36;
+      if (avg > dropAt && renderScale > RENDER_MIN) {
+        renderScale = Math.max(RENDER_MIN, renderScale - (touchDevice ? 0.1 : 0.08)); applyRenderSize(); slowSamples = 0; fastSamples = 0;
       } else if (avg < 1 / 57 && renderScale < 1) {
         if (++fastSamples >= 2) { fastSamples = 0; renderScale = Math.min(1, renderScale + 0.05); applyRenderSize(); }
         slowSamples = 0;
-      } else if (avg > 1 / 36) {
+      } else if (avg > floorAt) {
         // Still slow at the lowest resolution: first a smaller shadow map, then no shadows.
         if (++slowSamples >= 3) {
           slowSamples = 0;

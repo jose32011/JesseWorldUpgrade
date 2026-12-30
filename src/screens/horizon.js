@@ -55,7 +55,7 @@ export default function horizonScreen(ctx) {
   // The version keeps a browser from reusing an older copy of the game files.
   const params = new URLSearchParams({
     name: character.name,
-    v: '17',
+    v: '33',
     character: character.id,
     play,
     autostart: '1',
@@ -89,7 +89,7 @@ export default function horizonScreen(ctx) {
         </header>
         <div class="hz-stage">
           <p class="hz-loading" id="hz-loading"><span class="ball small spin" aria-hidden="true"></span> Boarding the Brave Olivine…</p>
-          <iframe id="hz-frame" class="hz-frame" src="${ctx.esc(src)}" title="Pokémon Horizon" allow="gamepad; fullscreen; autoplay" allowfullscreen></iframe>
+          <iframe id="hz-frame" class="hz-frame" src="${ctx.esc(src)}" title="Pokémon Horizon" allow="gamepad; fullscreen; autoplay; pointer-lock" allowfullscreen></iframe>
         </div>
       </div>
     `,

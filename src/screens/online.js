@@ -11,7 +11,7 @@ export default function onlineScreen(ctx) {
   const chosenGame = choice ? gameById(choice.gameId) : null;
   // JesseWorld opens the shared world for a started room. With no game chosen,
   // the room opens that same world. Board games open their own online table.
-  const OWN_SCREENS = ['chess', 'uno', 'snakes', 'monopoly', 'yugioh', 'racing', 'horizon'];
+  const OWN_SCREENS = ['chess', 'pokechess', 'uno', 'snakes', 'monopoly', 'yugioh', 'racing', 'horizon', 'mechfall'];
   const opensWorld = !chosenGame || chosenGame.id === 'jesseworld';
   const ownScreen = chosenGame && OWN_SCREENS.includes(chosenGame.id) ? chosenGame.id : null;
   let enteringWorld = false;
@@ -96,6 +96,13 @@ export default function onlineScreen(ctx) {
           } else if (ownScreen) {
             enteringWorld = true;
             saveChoice(ownScreen, 'online');
+            // Every trainer who starts from the same hosted room must enter the
+            // same Horizon room, so they can see and battle each other.
+            if (ownScreen === 'horizon') {
+              const slug = String(state.game.id || state.game.name || '')
+                .toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'room';
+              try { localStorage.setItem('horizon-room', `hz-${slug}`); } catch {}
+            }
             ctx.go(ownScreen);
           }
         }
@@ -188,6 +195,21 @@ export default function onlineScreen(ctx) {
           join: true,
         });
         rows.push({
+          key: 'pokechess',
+          name: 'Pokémon Chess',
+          small: 'Walking Pokémon chess table · first trainer is White, second is Black',
+          badge: '2 seats',
+          join: true,
+        });
+        rows.push({
+          key: 'mechfall',
+          name: 'Mechfall',
+          small: 'Mech survival arena · fight waves or open the online arena',
+          badge: 'Arena',
+          join: true,
+          action: 'Play',
+        });
+        rows.push({
           key: 'jesseworld',
           name: 'JesseWorld',
           small: 'Shared open world · sail, build and battle together',
@@ -220,6 +242,11 @@ export default function onlineScreen(ctx) {
               }
               saveChoice('horizon', 'online');
               ctx.go('horizon');
+              return;
+            }
+            if (id === 'mechfall') {
+              saveChoice('mechfall', 'online');
+              ctx.go('mechfall');
               return;
             }
             if (id === 'jesseworld') {

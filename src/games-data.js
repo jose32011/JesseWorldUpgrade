@@ -15,6 +15,7 @@ export const GAME_GROUPS = [
     title: 'Board and card games',
     games: [
       {id: 'chess', name: 'Chess', tag: 'Board', players: 'both', max: 2, accent: '#e7d7b1', icon: 'crown', blurb: 'Play a friend or the island champion on the garden boards.'},
+      {id: 'pokechess', name: 'Pokémon Chess', tag: 'Board', players: 'both', max: 2, accent: '#ffcb05', icon: 'crown', blurb: 'Normal chess rules with walking Pokémon pieces from PokéAPI.'},
       {id: 'uno', name: 'Pokémon UNO', tag: 'Cards', players: 'both', max: 4, accent: '#ffd166', icon: 'cards', blurb: 'Match colours and numbers. Call out when you hold one card.'},
       {id: 'snakes', name: 'Pokémon Snakes and Ladders', tag: 'Board', players: 'both', max: 4, accent: '#b8e986', icon: 'ladder', blurb: 'Climb the ladders and dodge the snakes to the last square.'},
       {id: 'yugioh', name: 'Yu-Gi-Oh!', tag: 'Cards', players: 'both', max: 2, accent: '#c9b3ff', icon: 'duel', blurb: 'Build a small deck and win the duel on the island table.'},
@@ -26,7 +27,7 @@ export const GAME_GROUPS = [
     title: 'Action games',
     games: [
       {id: 'racing', name: 'Racing', tag: 'Race', players: 'both', max: 6, accent: '#a9c8ff', icon: 'car', blurb: 'Race cars and boats around the island tracks.'},
-      {id: 'mechfall', name: 'Mechfall', tag: 'Arena', players: 'both', max: 4, accent: '#a5f3d0', icon: 'mech', blurb: 'Pick a mech and fight in the indoor arena.'},
+      {id: 'mechfall', name: 'Mechfall', tag: 'Arena', players: 'both', max: 4, accent: '#a5f3d0', icon: 'mech', blurb: 'Fight waves solo or open an online arena for friends.'},
     ],
   },
 ];

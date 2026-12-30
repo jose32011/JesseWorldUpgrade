@@ -125,10 +125,12 @@ export default function soloScreen(ctx) {
         }
         // Chess, UNO, Snakes and Horizon open their own solo screens instead of a staged setup.
         if (chosenGame?.id === 'chess') { saveChoice('chess', 'solo'); ctx.go('chess'); }
+        else if (chosenGame?.id === 'pokechess') { saveChoice('pokechess', 'solo'); ctx.go('pokechess'); }
         else if (chosenGame?.id === 'uno') { saveChoice('uno', 'solo'); ctx.go('uno'); }
         else if (chosenGame?.id === 'snakes') { saveChoice('snakes', 'solo'); ctx.go('snakes'); }
         else if (chosenGame?.id === 'monopoly') { saveChoice('monopoly', 'solo'); ctx.go('monopoly'); }
         else if (chosenGame?.id === 'horizon') { saveChoice('horizon', 'solo'); ctx.go('horizon'); }
+        else if (chosenGame?.id === 'mechfall') { saveChoice('mechfall', 'solo'); ctx.go('mechfall'); }
         // Yu-Gi-Oh! and Racing need a second online trainer, so they open their host/join screen.
         else if (chosenGame?.id === 'yugioh' || chosenGame?.id === 'racing') {
           saveChoice(chosenGame.id, 'online');

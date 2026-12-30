@@ -7,16 +7,18 @@ import gamesScreen from './screens/games.js';
 import soloScreen from './screens/solo.js';
 import onlineScreen from './screens/online.js';
 import chessScreen from './screens/chess.js';
+import pokechessScreen from './screens/pokechess.js';
 import unoScreen from './screens/uno.js';
 import snakesScreen from './screens/snakes.js';
 import monopolyScreen from './screens/monopoly.js';
 import yugiohScreen from './screens/yugioh.js';
 import racingScreen from './screens/racing.js';
 import horizonScreen from './screens/horizon.js';
+import mechfallScreen from './screens/mechfall.js';
 import jesseworldScreen from './screens/jesseworld.js';
 import accessDeniedScreen from './screens/accessdenied.js';
 
-const ROUTES = {home: homeScreen, create: createScreen, games: gamesScreen, solo: soloScreen, online: onlineScreen, chess: chessScreen, uno: unoScreen, snakes: snakesScreen, monopoly: monopolyScreen, yugioh: yugiohScreen, racing: racingScreen, horizon: horizonScreen, jesseworld: jesseworldScreen, 'access-denied': accessDeniedScreen};
+const ROUTES = {home: homeScreen, create: createScreen, games: gamesScreen, solo: soloScreen, online: onlineScreen, chess: chessScreen, pokechess: pokechessScreen, uno: unoScreen, snakes: snakesScreen, monopoly: monopolyScreen, yugioh: yugiohScreen, racing: racingScreen, horizon: horizonScreen, mechfall: mechfallScreen, jesseworld: jesseworldScreen, 'access-denied': accessDeniedScreen};
 const NAV = [
   {route: 'home', label: 'Lobby', icon: 'home'},
   {route: 'games', label: 'Games', icon: 'dice'},

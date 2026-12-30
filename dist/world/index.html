@@ -542,8 +542,25 @@ body.monster-battle-open #hud,body.monster-battle-open #cross,body.monster-battl
  #touch .touch-extra-actions{right:calc(100% + 6px);bottom:0;grid-template-columns:repeat(3,var(--small-action));gap:8px;max-height:100%}
 }
 </style>
+<style id="duel-rules-style">
+.duel-field-spells{margin-top:2px}
+.duel-slot-spell{min-height:54px;border-color:rgba(111,212,200,.25);color:rgba(111,180,200,.5)}
+.duel-card-art{position:relative}
+.duel-card-badges{position:absolute;left:3px;top:3px;display:flex;flex-direction:column;gap:2px;z-index:2;pointer-events:none}
+.duel-card-badge{padding:1px 4px;border-radius:4px;background:rgba(10,14,24,.85);border:1px solid rgba(255,255,255,.25);color:#ffe7ad;font-size:7px;font-weight:800;letter-spacing:.06em}
+.duel-card-set .duel-card-body{filter:saturate(.65) brightness(.85)}
+.duel-card-defense .duel-card-body{border-color:#7ea6ff}
+.duel-card-back{display:grid;place-items:center;aspect-ratio:59/86;border:1px solid #c7a86a;border-radius:9px;background:repeating-linear-gradient(45deg,#3a2a1e 0 5px,#b08a48 6px 8px);box-shadow:inset 0 0 0 3px #1c1410}
+.duel-card-back span{padding:2px 6px;border-radius:4px;background:rgba(10,8,6,.75);color:#ffe7ad;font-size:8px;font-weight:800;letter-spacing:.1em}
+.duel-card-type{color:#9fd9e8;font-size:clamp(8px,1vw,10px);font-weight:700;text-align:center;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel-prompt{display:grid;gap:8px;padding:10px 12px;margin-top:8px;border:1px solid rgba(255,211,107,.6);border-radius:12px;background:rgba(255,211,107,.1);text-align:center}
+.duel-prompt p{margin:0;color:#ffe7ad;font-size:13px;font-weight:800}
+.duel-prompt-options{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.duel-prompt-options button{min-height:32px;padding:6px 10px;font-size:11px;background:linear-gradient(145deg,#8b5a2b,#4a2f1d);border:1px solid #ffd98b80;border-radius:7px;color:#fff3d3}
+@media(max-width:650px){.duel-prompt p{font-size:11px}.duel-prompt-options button{font-size:10px;min-height:28px;padding:5px 8px}.duel-slot-spell{min-height:46px}}
+</style>
   <script src="/world/bridge.js?v=2"></script>
-  <script type="module" crossorigin src="/assets/main-DwQ2ArD2.js"></script>
+  <script type="module" crossorigin src="/assets/main-Bw4YOuMU.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-B5Qt9EMX.js">
   <link rel="modulepreload" crossorigin href="/assets/split-screen-DPHmZJUf.js">
 </head><body>
@@ -786,6 +803,13 @@ body.monster-battle-open #hud,body.monster-battle-open #cross,body.monster-battl
 #horizon-frame header span{color:#ffd9d4;font-size:12px}
 #horizon-frame header [data-close]{margin-left:auto;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fff;color:var(--poke-red-deep);font-weight:700;cursor:pointer}
 #horizon-frame iframe{width:100%;height:100%;border:0;display:block;background:#140d0c}
+#mechfall-frame{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#070a0e}
+#mechfall-frame[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#mechfall-frame::backdrop{background:#070a0e}
+#mechfall-frame header{display:flex;align-items:center;gap:12px;padding:8px 14px;background:linear-gradient(90deg,#ff9a2e,#c8550a);color:#1a0d00;font:700 14px system-ui}
+#mechfall-frame header span{color:#3d1c00;font-size:12px}
+#mechfall-frame header [data-close]{margin-left:auto;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fff;color:#1a0d00;font-weight:700;cursor:pointer}
+#mechfall-frame iframe{width:100%;height:100%;border:0;display:block;background:#070a0e}
 @media(hover:hover) and (pointer:fine) and (any-pointer:fine){#touch{display:none}#race-island-ui [data-touch]{display:none!important}}
 
 /* Menu art: the buttons sit in the white card of the picture, with no extra panel. */

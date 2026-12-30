@@ -94,4 +94,22 @@
 @keyframes fx-draw{0%{opacity:0;stroke-dasharray:0 1;stroke-dashoffset:0}10%{opacity:1}45%{stroke-dasharray:1 0;stroke-dashoffset:0}76%{opacity:1}100%{opacity:0;stroke-dasharray:1 0}}
 @keyframes fx-slash{0%{opacity:0;stroke-dasharray:0 1}15%{opacity:1}52%{opacity:1;stroke-dasharray:1 0}100%{opacity:0;stroke-dasharray:1 0}}
 
+/* Phones and tablets: the battle field is smaller, so make every hit bigger
+   and brighter to match the console-style attack quality. */
+@media(max-width:760px),(pointer:coarse){
+  .fx-charge{width:clamp(62px,15vw,112px);border-width:4px;box-shadow:0 0 26px var(--fx-glow),inset 0 0 20px var(--fx-glow)}
+  .fx-hit{width:clamp(96px,24vw,186px);border-width:5px}
+  .fx-ring{width:clamp(82px,20vw,164px);border-width:4px}
+  .fx-wave{width:clamp(58px,13vw,108px);border-width:3px}
+  .fx-projectile{width:clamp(34px,8.5vw,66px);border-width:3px}
+  .fx-particle{width:calc(var(--sz,1) * clamp(8px,2vw,15px));height:calc(var(--sz,1) * clamp(8px,2vw,15px))}
+  .fx-bolt,.fx-stream{stroke-width:13}
+  .fx-stream-core{stroke-width:5}
+  .fx-bolt-core{stroke-width:4.5}
+  .fx-beam-outer{stroke-width:30}
+  .fx-beam-core{stroke-width:10}
+  .fx-slash-arc{stroke-width:11}
+  .fx-wind-arc{stroke-width:6}
+}
+
 @media(prefers-reduced-motion:reduce){.horizon-move-effects *{animation-duration:.25s!important;animation-delay:0s!important}}
