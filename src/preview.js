@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {isPhone, simplifyMaterials} from './mobile-graphics.js';
+import {buildHorizonRig} from './horizon-rig.js';
 
 // The lobby shows the real JesseWorld rigs, not a drawing: the same GLB files
 // the game uses. Hair and cap follow the head bone of the modular charcoal rig.
@@ -10,7 +11,7 @@ const MODEL_URL = {
   trail: '/models/characters/red-trail-adventurer-motion.glb',
 };
 const MODEL_HEIGHT = 1.7;
-const TARGET_HEIGHT = {charcoal: 2.05, trail: 1.8};
+const TARGET_HEIGHT = {charcoal: 2.05, trail: 1.8, horizon: 2.05};
 
 const HEAD_PARTS = {
   curly: {file: 'adventurer-short-curly-hair', kind: 'hair', fit: 1.14, lift: 0.21, forward: 0},
@@ -155,7 +156,7 @@ export function createCharacterPreview(container, {onReady = () => {}, onError =
   shadow.position.y = 0.004;
   scene.add(shadow);
 
-  let holder = null, mixer = null, alive = true, token = 0, undo = [];
+  let holder = null, mixer = null, horizon = null, alive = true, token = 0, undo = [];
   const clock = new THREE.Clock();
 
   function resize() {
@@ -180,6 +181,7 @@ export function createCharacterPreview(container, {onReady = () => {}, onError =
     undo = [];
     if (holder) scene.remove(holder);
     holder = null;
+    horizon = null;
     resize();
     frame(TARGET_HEIGHT.charcoal);
   }
@@ -187,6 +189,23 @@ export function createCharacterPreview(container, {onReady = () => {}, onError =
   async function show(look) {
     const build = ++token;
     clear();
+    if (look.avatar === 'horizon') {
+      // The Horizon trainer is built from the selected outfit, hat and colours,
+      // the same way the game builds the player model.
+      const height = TARGET_HEIGHT.horizon;
+      const built = buildHorizonRig(look.horizonStyle || {}, height);
+      if (mobile) simplifyMaterials(built.root);
+      horizon = built.rig;
+      holder = new THREE.Group();
+      holder.userData.height = 'horizon';
+      holder.add(built.root);
+      scene.add(holder);
+      resize();
+      frame(height);
+      renderer.render(scene, camera);
+      onReady(look);
+      return;
+    }
     try {
       const [gltf, hair, cap] = await Promise.all([
         loadModel(look.avatar),
@@ -244,6 +263,7 @@ export function createCharacterPreview(container, {onReady = () => {}, onError =
       scene.add(holder);
       resize();
       frame(height);
+      renderer.render(scene, camera);
       onReady(look);
     } catch (error) {
       if (build === token) onError(error);
@@ -267,6 +287,17 @@ export function createCharacterPreview(container, {onReady = () => {}, onError =
     lastRender = now;
     const delta = Math.min(clock.getDelta(), mobile ? 0.1 : 0.05);
     mixer?.update(delta);
+    if (horizon) {
+      const t = clock.elapsedTime, r = horizon;
+      r.hips.position.y = r.baseHipY + Math.sin(t * 1.6) * 0.008;
+      r.chest.rotation.x = Math.sin(t * 0.9) * 0.02;
+      r.headGroup.rotation.y = Math.sin(t * 0.55) * 0.2;
+      r.headGroup.rotation.x = Math.sin(t * 0.8) * 0.028;
+      r.armL.shoulder.rotation.z = 0.07 + Math.sin(t * 1.1) * 0.025;
+      r.armR.shoulder.rotation.z = -0.07 - Math.sin(t * 1.1) * 0.025;
+      r.armL.shoulder.rotation.x = Math.sin(t * 0.9) * 0.045;
+      r.armR.shoulder.rotation.x = -Math.sin(t * 0.9) * 0.045;
+    }
     renderer.render(scene, camera);
   });
 

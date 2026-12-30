@@ -4,6 +4,7 @@ import {setWorldLaunch} from '../world-launch.js';
 import {initials} from '../profile-data.js';
 import {flowSteps} from '../steps.js';
 import {createLobby} from '../multiplayer.js';
+import {createCharacterPreview} from '../preview.js';
 import {
   HORIZON_COLORS, HORIZON_CUSTOM_ID, HORIZON_FLAGS, HORIZON_HATS, HORIZON_OUTFITS,
   DEFAULT_CUSTOM_STYLE, cleanHorizonCustom, readHorizonCustom,
@@ -18,77 +19,24 @@ const SHARED_WORLD = ['jesse-craft'];
 const MAX_SEATS = {uno: 2, snakes: 2, yugioh: 2, monopoly: 8};
 const DEFAULT_LOOK = {avatar: 'charcoal', avatarHair: 'curly', avatarCap: 'none', outfitTop: '#ffffff', outfitBottom: '#ffffff'};
 
-// A small 2D preview of the Horizon trainer style. The game draws the real
-// 3D model from the same fields.
-function horizonPreviewSvg(style) {
-  const s = {...DEFAULT_CUSTOM_STYLE, ...style};
-  const skin = s.skin, hair = s.hair, top = s.top, shirt = s.shirt, pants = s.pants, shoe = s.shoe, accent = s.accent;
-  const hatColor = s.hatColor || accent;
-  const longHair = s.hairLong ? `<rect x="34" y="34" width="12" height="36" rx="6" fill="${hair}"/><rect x="74" y="34" width="12" height="36" rx="6" fill="${hair}"/>` : '';
-  const glasses = s.glasses ? `<g fill="none" stroke="#2a2c30" stroke-width="2.4"><rect x="46" y="32" width="12" height="9" rx="2"/><rect x="62" y="32" width="12" height="9" rx="2"/><path d="M58 36h4"/></g>` : '';
-  const eyes = s.glasses ? '' : `<circle cx="52" cy="36" r="1.9" fill="#2a2430"/><circle cx="68" cy="36" r="1.9" fill="#2a2430"/>`;
-  let hat = '';
-  if (s.hat === 'cap') hat = `<path d="M40 26 Q60 6 80 26 Z" fill="${hatColor}"/><rect x="76" y="24" width="22" height="6" rx="3" fill="${hatColor}"/><circle cx="60" cy="15" r="3" fill="${accent}"/>`;
-  else if (s.hat === 'brim') hat = `<rect x="34" y="22" width="52" height="7" rx="3.5" fill="${hatColor}"/><path d="M48 22 Q60 4 72 22 Z" fill="${hatColor}"/><rect x="48" y="18" width="24" height="5" fill="${accent}"/>`;
-  else if (s.hat === 'bucket') hat = `<path d="M48 8 Q60 4 72 8 L74 24 H46 Z" fill="${hatColor}"/><rect x="36" y="22" width="48" height="6" rx="3" fill="${hatColor}"/>`;
-  else if (s.hat === 'straw') hat = `<ellipse cx="60" cy="24" rx="30" ry="6" fill="${hatColor}"/><path d="M48 23 Q60 5 72 23 Z" fill="${hatColor}"/><rect x="48" y="19" width="24" height="4" fill="${accent}"/>`;
-  else if (s.hat === 'headband') hat = `<rect x="40" y="22" width="40" height="7" rx="3" fill="${hatColor}"/><rect x="78" y="24" width="12" height="4" rx="2" fill="${hatColor}"/><rect x="84" y="27" width="10" height="4" rx="2" fill="${hatColor}"/>`;
-  else if (s.hat === 'beanie') hat = `<path d="M40 28 Q40 6 60 6 Q80 6 80 28 Z" fill="${hatColor}"/><rect x="40" y="24" width="40" height="7" rx="3" fill="${accent}"/>`;
-  const sleeves = s.outfit === 'tee'
-    ? `<rect x="22" y="52" width="13" height="22" rx="6" fill="${top}"/><rect x="22" y="74" width="13" height="24" rx="6" fill="${skin}"/><rect x="85" y="52" width="13" height="22" rx="6" fill="${top}"/><rect x="85" y="74" width="13" height="24" rx="6" fill="${skin}"/>`
-    : `<rect x="22" y="52" width="13" height="46" rx="6" fill="${top}"/><rect x="85" y="52" width="13" height="46" rx="6" fill="${top}"/>`;
-  const handColor = s.gloves ? (s.glovesColor || '#20252c') : skin;
-  const hands = `<circle cx="28.5" cy="101" r="6" fill="${handColor}"/><circle cx="91.5" cy="101" r="6" fill="${handColor}"/>`;
-  const lowerLegs = s.shorts ? skin : pants;
-  const longCoat = s.outfit === 'coat' || s.outfit === 'robe' ? `<rect x="34" y="88" width="52" height="18" rx="5" fill="${top}"/>` : '';
-  const openFront = s.outfit === 'jacket' || s.outfit === 'coat' || s.outfit === 'hoodie';
-  const vest = s.outfit === 'vest';
-  const chest = `
-    <rect x="36" y="48" width="48" height="48" rx="10" fill="${vest ? shirt : top}"/>
-    ${vest ? `<rect x="36" y="48" width="12" height="48" rx="5" fill="${top}"/><rect x="72" y="48" width="12" height="48" rx="5" fill="${top}"/>` : ''}
-    <rect x="51" y="48" width="18" height="30" fill="${shirt}"/>
-    ${openFront ? `<rect x="49" y="48" width="3" height="44" fill="${accent}"/><rect x="68" y="48" width="3" height="44" fill="${accent}"/>` : ''}
-    ${s.sash ? `<path d="M36 56 L84 78 L84 88 L36 66 Z" fill="${accent}"/>` : ''}
-    ${s.belt ? `<rect x="36" y="86" width="48" height="7" fill="${shoe}"/>` : ''}
-    ${s.pendant ? `<circle cx="60" cy="62" r="4" fill="#9ff4ff" stroke="#2e2620" stroke-width="1.5"/>` : ''}`;
-  const packColor = s.packColor || '#c58b3f';
-  const backpack = s.backpack ? `<rect x="26" y="50" width="9" height="38" rx="4" fill="${packColor}"/><rect x="85" y="50" width="9" height="38" rx="4" fill="${packColor}"/>` : '';
-  const satchel = s.satchel ? `<rect x="24" y="82" width="18" height="16" rx="4" fill="${accent}"/>` : '';
-  return `<svg viewBox="0 0 120 160" role="img" aria-label="Trainer preview">
-    <ellipse cx="60" cy="152" rx="30" ry="6" fill="rgba(0,0,0,.28)"/>
-    ${backpack}
-    ${longHair}
-    <rect x="45" y="92" width="13" height="28" rx="5" fill="${pants}"/>
-    <rect x="62" y="92" width="13" height="28" rx="5" fill="${pants}"/>
-    <rect x="45" y="116" width="13" height="12" fill="${lowerLegs}"/>
-    <rect x="62" y="116" width="13" height="12" fill="${lowerLegs}"/>
-    <rect x="43" y="126" width="17" height="12" rx="5" fill="${shoe}"/>
-    <rect x="60" y="126" width="17" height="12" rx="5" fill="${shoe}"/>
-    ${longCoat}
-    ${chest}
-    <rect x="55" y="42" width="10" height="9" fill="${skin}"/>
-    <circle cx="60" cy="32" r="19" fill="${skin}"/>
-    <path d="M41 31 Q42 11 60 11 Q78 11 79 31 Q72 22 60 22 Q48 22 41 31 Z" fill="${hair}"/>
-    ${eyes}
-    ${glasses}
-    ${hat}
-    ${sleeves}
-    ${hands}
-    ${satchel}
-  </svg>`;
-}
-
 export default function gamesScreen(ctx) {
   const choice = readChoice();
   let selectedId = choice?.gameId || null;
   let playerId = ctx.active()?.id || null;
   let horizonCharId = HORIZON_CUSTOM_ID;
   let horizonDraft = null;
+  let horizonScreen = 'profiles'; // 'profiles' | 'create'
   let step = 1;
   let alive = true;
   let lobby = null;
   let joinKey = null;
   let firstPaint = true;
+  let horizonPreview = null;
+
+  function stopHorizonPreview() {
+    horizonPreview?.dispose();
+    horizonPreview = null;
+  }
 
   const lookOf = trainer => trainer.look?.avatar === 'trail' ? 'Red Trail Adventurer' : 'Charcoal Adventurer';
 
@@ -231,9 +179,75 @@ export default function gamesScreen(ctx) {
           return;
         }
 
+        if (game.id === 'horizon' && horizonScreen === 'profiles') {
+          // Horizon starts with the saved trainer profiles. The player loads a
+          // saved character, or opens the creator to make a new one.
+          stopHorizonPreview();
+          const custom = readHorizonCustom();
+          const active = ctx.active();
+          const savedName = custom ? custom.name : active ? active.name : '';
+          zone.innerHTML = `
+            ${stepHead('Select trainer profile', `Pick the trainer you play as in ${game.name}.`)}
+            <div class="player-list">
+              ${trainers.map(trainer => `
+                <button class="player-pick" type="button" data-hz-profile="${trainer.id}">
+                  <span class="player-pick-face" aria-hidden="true">${ctx.esc(initials(trainer.name))}</span>
+                  <span class="player-pick-text">
+                    <b>${ctx.esc(trainer.name)}</b>
+                    <small>${ctx.esc(lookOf(trainer))} · Lv ${trainer.level || 1}</small>
+                  </span>
+                  <span class="go">${icons.arrow}</span>
+                </button>`).join('')}
+              ${custom ? `
+                <button class="player-pick" type="button" data-hz-profile="custom">
+                  <span class="player-pick-face" aria-hidden="true">${ctx.esc(initials(savedName || 'My Trainer'))}</span>
+                  <span class="player-pick-text">
+                    <b>${ctx.esc(savedName || 'My Trainer')}</b>
+                    <small>Saved Horizon trainer · this browser</small>
+                  </span>
+                  <span class="go">${icons.arrow}</span>
+                </button>` : ''}
+            </div>
+            <div class="step-nav">
+              <button class="btn ghost" type="button" id="back">${icons.arrow} Back</button>
+              <button class="btn ghost" type="button" id="hz-new">${icons.plus} Create new trainer</button>
+            </div>`;
+          zone.querySelectorAll('button[data-hz-profile]').forEach(button => {
+            button.addEventListener('click', () => {
+              if (button.dataset.hzProfile === 'custom') {
+                horizonCharId = HORIZON_CUSTOM_ID;
+                saveHorizonCharacter();
+                step = 3;
+                paint();
+                return;
+              }
+              const trainer = ctx.trainers().find(item => item.id === button.dataset.hzProfile);
+              if (!trainer) return;
+              ctx.setActiveTrainer(trainer.id);
+              ctx.syncChrome();
+              // A saved trainer profile loads as the Horizon character name too.
+              saveHorizonCustom({name: trainer.name, style: custom?.style || DEFAULT_CUSTOM_STYLE});
+              horizonCharId = HORIZON_CUSTOM_ID;
+              saveHorizonCharacter();
+              step = 3;
+              paint();
+            });
+          });
+          zone.querySelector('#back').addEventListener('click', () => {
+            step = 1;
+            paint();
+          });
+          zone.querySelector('#hz-new').addEventListener('click', () => {
+            horizonDraft = null;
+            horizonScreen = 'create';
+            paint();
+          });
+          return;
+        }
+
         if (game.id === 'horizon') {
-          // Horizon has no preset characters. The player creates their own
-          // trainer here and sees the live preview while they pick the look.
+          // Horizon character creator: the live 3D preview shows each change.
+          stopHorizonPreview();
           const custom = readHorizonCustom();
           if (!horizonDraft) horizonDraft = cleanHorizonCustom(custom || {name: '', style: DEFAULT_CUSTOM_STYLE});
           const draft = horizonDraft;
@@ -241,7 +255,7 @@ export default function gamesScreen(ctx) {
             ${stepHead('Create your Horizon trainer', 'Choose a name, outfit and colours. This trainer is your Pokémon Horizon character and is saved in this browser.')}
             <div class="hz-creator">
               <div class="hz-creator-preview">
-                <div id="hz-preview" class="hz-preview">${horizonPreviewSvg(draft.style)}</div>
+                <div id="hz-preview" class="hz-preview"></div>
                 <small>Live preview</small>
               </div>
               <div class="hz-creator-form">
@@ -286,7 +300,11 @@ export default function gamesScreen(ctx) {
 
           const preview = zone.querySelector('#hz-preview');
           const nameInput = zone.querySelector('#hz-name');
-          const refreshPreview = () => { preview.innerHTML = horizonPreviewSvg(draft.style); };
+          horizonPreview = createCharacterPreview(preview, {
+            onError() { preview.innerHTML = '<span class="hz-preview-error">3D preview is not available on this device.</span>'; },
+          });
+          const refreshPreview = () => { horizonPreview?.show({avatar: 'horizon', horizonStyle: {...draft.style}}); };
+          refreshPreview();
           zone.querySelectorAll('#hz-outfit .chip').forEach(chip => {
             chip.addEventListener('click', () => {
               draft.style.outfit = chip.dataset.outfit;
@@ -318,7 +336,7 @@ export default function gamesScreen(ctx) {
           nameInput.addEventListener('input', () => { draft.name = nameInput.value; });
           zone.querySelector('#hz-cancel').addEventListener('click', () => {
             horizonDraft = null;
-            step = 1;
+            horizonScreen = 'profiles';
             paint();
           });
           zone.querySelector('#hz-save').addEventListener('click', () => {
@@ -326,6 +344,7 @@ export default function gamesScreen(ctx) {
             horizonCharId = HORIZON_CUSTOM_ID;
             saveHorizonCharacter();
             horizonDraft = null;
+            horizonScreen = 'profiles';
             ctx.toast(`${saved.name} is ready for Pokémon Horizon.`);
             step = 3;
             paint();
@@ -607,6 +626,7 @@ export default function gamesScreen(ctx) {
 
       function paint() {
         paintFlow();
+        if (step !== 2 || selectedId !== 'horizon' || horizonScreen !== 'create') stopHorizonPreview();
         if (step !== 3) stopLobby();
         if (step === 1) renderGames();
         else if (step === 2) renderPlayers();
@@ -620,6 +640,7 @@ export default function gamesScreen(ctx) {
 
     destroy() {
       alive = false;
+      stopHorizonPreview();
       const current = lobby;
       lobby = null;
       current?.disconnect();
